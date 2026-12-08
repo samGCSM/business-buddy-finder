@@ -582,6 +582,7 @@ export type Database = {
       }
       users: {
         Row: {
+          auth_user_id: string | null
           created_at: string | null
           email: string | null
           full_name: string | null
@@ -598,6 +599,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          auth_user_id?: string | null
           created_at?: string | null
           email?: string | null
           full_name?: string | null
@@ -613,6 +615,7 @@ export type Database = {
           type?: string | null
         }
         Update: {
+          auth_user_id?: string | null
           created_at?: string | null
           email?: string | null
           full_name?: string | null
