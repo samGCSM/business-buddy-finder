@@ -5,6 +5,7 @@ import { Zap } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useEmailEnrichment } from "@/hooks/useEmailEnrichment";
 import { Prospect } from "@/types/prospects";
+import { needsContactLookup } from "@/services/contactEnrichment";
 
 interface ProspectEmailCellProps {
   prospect: Prospect;
@@ -12,15 +13,10 @@ interface ProspectEmailCellProps {
 }
 
 const ProspectEmailCell = ({ prospect, onUpdate }: ProspectEmailCellProps) => {
-  const { enrichProspectEmail, enrichingProspectId } = useEmailEnrichment();
+  const { enrichProspect, enrichingProspectId } = useEmailEnrichment();
 
   const handleEnrichEmail = async () => {
-    const email = await enrichProspectEmail(
-      prospect.id,
-      prospect.website,
-      prospect.business_name
-    );
-    if (email) onUpdate();
+    if (await enrichProspect(prospect)) onUpdate();
   };
 
   const isLoading = enrichingProspectId === prospect.id;
@@ -30,7 +26,7 @@ const ProspectEmailCell = ({ prospect, onUpdate }: ProspectEmailCellProps) => {
     <TableCell className="px-6 py-4 whitespace-nowrap text-sm">
       <div className="flex items-center gap-2">
         <span>{hasValidEmail ? prospect.email : '-'}</span>
-        {!hasValidEmail && (
+        {needsContactLookup(prospect) && (
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -42,11 +38,11 @@ const ProspectEmailCell = ({ prospect, onUpdate }: ProspectEmailCellProps) => {
                   className="ml-2 h-8 w-8 p-0"
                 >
                   <Zap className="h-4 w-4" />
-                  <span className="sr-only">Find email</span>
+                  <span className="sr-only">Find email and contact</span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>Find email with Hunter.io</p>
+                <p>Find email and owner contact with LeadOcean</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>

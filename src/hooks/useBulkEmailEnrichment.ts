@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { enrichProspectContact, needsContactLookup } from "@/services/contactEnrichment";
 import { toast } from "@/hooks/use-toast";
 import type { Prospect } from "@/types/prospects";
 
@@ -17,53 +17,34 @@ export const useBulkEmailEnrichment = () => {
   });
 
   const enrichProspects = useCallback(async (prospects: Prospect[], onComplete: () => void) => {
-    const enrichable = prospects.filter(
-      (p) => (!p.email || p.email.toLowerCase() === 'n/a') && ((p.website && p.website.toLowerCase() !== 'n/a') || p.business_name)
-    );
+    const enrichable = prospects.filter(needsContactLookup);
 
     if (enrichable.length === 0) {
-      toast({ title: "No prospects to enrich", description: "All selected prospects already have emails or lack website/name data." });
+      toast({ title: "No prospects to enrich", description: "All selected prospects already have an email and a contact, or lack website/name data." });
       return;
     }
 
     setState({ isEnriching: true, progress: { current: 0, total: enrichable.length }, foundCount: 0 });
     let found = 0;
+    let stoppedBy: string | null = null;
 
     for (let i = 0; i < enrichable.length; i++) {
       const prospect = enrichable[i];
       setState((prev) => ({ ...prev, progress: { current: i + 1, total: enrichable.length } }));
 
       try {
-        // Extract domain from website
-        let domain: string | undefined;
-        if (prospect.website) {
-          try {
-            const url = prospect.website.startsWith("http") ? prospect.website : `https://${prospect.website}`;
-            domain = new URL(url).hostname;
-          } catch { /* ignore invalid URLs */ }
-        }
-
-        const { data, error } = await supabase.functions.invoke("enrich-prospect-email", {
-          body: { domain, companyName: prospect.business_name },
-        });
-
-        if (error) throw error;
-
-        // Extract email from Hunter.io response
-        let email: string | null = null;
-        if (data?.data?.emails?.length > 0) {
-          email = data.data.emails[0].value;
-        } else if (data?.data?.email) {
-          email = data.data.email;
-        }
-
-        if (email) {
-          await supabase.from("prospects").update({ email }).eq("id", prospect.id);
+        const saved = await enrichProspectContact(prospect);
+        if (Object.keys(saved).length > 0) {
           found++;
           setState((prev) => ({ ...prev, foundCount: found }));
         }
       } catch (err) {
         console.error(`Failed to enrich ${prospect.business_name}:`, err);
+        // Out of records or a rejected key will fail for every remaining prospect too.
+        if (/records are used up|rejected the API key|not set up/i.test(err?.message ?? "")) {
+          stoppedBy = err.message;
+          break;
+        }
       }
 
       // Rate limit delay (skip after last item)
@@ -73,10 +54,9 @@ export const useBulkEmailEnrichment = () => {
     }
 
     setState({ isEnriching: false, progress: { current: 0, total: 0 }, foundCount: 0 });
-    toast({
-      title: "Bulk enrichment complete",
-      description: `Found ${found} email${found !== 1 ? "s" : ""} out of ${enrichable.length} prospects.`,
-    });
+    toast(stoppedBy
+      ? { title: "Enrichment stopped", description: `${stoppedBy}. Updated ${found} prospect${found !== 1 ? "s" : ""} before stopping.`, variant: "destructive" }
+      : { title: "Bulk enrichment complete", description: `Found contact details for ${found} of ${enrichable.length} prospects.` });
     onComplete();
   }, []);
 

@@ -9,3 +9,6 @@
 - Cross-user notifications use the `send_notification` RPC. Why: users cannot write other users' notification rows.
 - Session max age lives in `src/lib/session.ts`. Why: single place for the expiry rule.
 - Tests: Bun's built-in runner (`bun test`), importing from `bun:test`; no Vitest/jsdom packages. Why: Vitest versions compatible with Vite 5 carry a critical advisory. Test files are excluded from `tsconfig.app.json`.
+
+## Contact enrichment
+- All lookups go through `src/services/contactEnrichment.ts` → `enrich-prospect-contact` edge function (LeadOcean people search, then one person enrich). Why: one place for the fill-blanks-only rule and the billed-record budget; `enrich-prospect-email` (Hunter) is kept but unused.

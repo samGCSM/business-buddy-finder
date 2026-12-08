@@ -1,82 +1,50 @@
-
 import { useState } from 'react';
-import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
+import { enrichProspectContact, needsContactLookup } from "@/services/contactEnrichment";
+import type { Prospect } from "@/types/prospects";
+
+const LABELS: Record<string, string> = {
+  email: "email",
+  owner_name: "contact name",
+  owner_email: "contact email",
+  owner_phone: "contact cell",
+};
 
 export const useEmailEnrichment = () => {
   const [enrichingProspectId, setEnrichingProspectId] = useState<string | null>(null);
 
-  const enrichProspectEmail = async (prospectId: string, domain?: string, companyName?: string) => {
-    if (!domain && !companyName) {
+  const enrichProspect = async (prospect: Prospect) => {
+    if (!needsContactLookup({ ...prospect, email: null })) {
       toast({
         title: "Error",
-        description: "Website or company name is required for email enrichment",
+        description: "Website or company name is required to look up contact details",
         variant: "destructive",
       });
-      return;
+      return false;
     }
 
-    setEnrichingProspectId(prospectId);
-
+    setEnrichingProspectId(prospect.id);
     try {
-      console.log("Enriching email for prospect:", prospectId, "domain:", domain, "company:", companyName);
-      
-      const { data: enrichmentData, error: enrichmentError } = await supabase.functions
-        .invoke('enrich-prospect-email', {
-          body: { domain, companyName }
-        });
-
-      if (enrichmentError) throw enrichmentError;
-      
-      console.log("Enrichment data received:", enrichmentData);
-
-      let email = null;
-
-      if (domain) {
-        // Handle domain-search response
-        const firstEmail = enrichmentData.data?.emails?.[0]?.value;
-        if (firstEmail) email = firstEmail;
-      } else {
-        // Handle email-finder response
-        email = enrichmentData.data?.email;
+      const saved = await enrichProspectContact(prospect);
+      const fields = Object.keys(saved);
+      if (fields.length > 0) {
+        toast({ title: "Contact details found", description: `Saved ${fields.map((f) => LABELS[f] ?? f).join(", ")}` });
+        return true;
       }
-
-      console.log("Extracted email:", email);
-
-      if (email) {
-        const { error: updateError } = await supabase
-          .from('prospects')
-          .update({ email })
-          .eq('id', prospectId);
-
-        if (updateError) throw updateError;
-
-        toast({
-          title: "Success",
-          description: "Email found and saved successfully",
-        });
-
-        return email;
-      } else {
-        toast({
-          title: "No Email Found",
-          description: "Could not find an email address for this business",
-        });
-      }
+      toast({ title: "Nothing found", description: "LeadOcean has no new contact details for this business" });
+      return false;
     } catch (error) {
-      console.error('Email enrichment error:', error);
+      console.error('Contact enrichment error:', error);
       toast({
         title: "Error",
-        description: error.message || "Failed to enrich email",
+        description: error.message || "Failed to look up contact details",
         variant: "destructive",
       });
+      return false;
     } finally {
       setEnrichingProspectId(null);
     }
   };
 
-  return {
-    enrichProspectEmail,
-    enrichingProspectId
-  };
+  return { enrichProspect, enrichingProspectId };
 };

@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { toast } from "@/hooks/use-toast";
 import { searchBusinesses } from "@/utils/googleApi";
 import { supabase } from "@/integrations/supabase/client";
+import { lookupContact } from "@/services/contactEnrichment";
 import type { Business } from "@/types/business";
 import type { SavedSearch } from "@/services/savedSearchService";
 import BusinessSearchForm from "./BusinessSearchForm";
@@ -84,11 +85,8 @@ const BusinessSearch = ({ onShowSavedSearches, initialSearch }: BusinessSearchPr
     const process = async (item: { index: number; domain: string | null }) => {
       if (!item.domain) return;
       try {
-        const { data, error } = await supabase.functions.invoke('enrich-prospect-email', {
-          body: { domain: item.domain },
-        });
-        if (error) return;
-        const email = data?.data?.emails?.[0]?.value;
+        const found = await lookupContact(item.domain);
+        const email = found?.email ?? found?.ownerEmail;
         if (email) {
           setResults(prev => prev.map((b, i) => i === item.index ? { ...b, email } : b));
           setAllResults(prev => prev.map((b, i) => i === item.index ? { ...b, email } : b));

@@ -11,6 +11,7 @@ import TerritoryManager from "./TerritoryManager";
 import UserProspectFilter from "./UserProspectFilter";
 import { useNavigate } from "react-router-dom";
 import { useBulkEmailEnrichment } from "@/hooks/useBulkEmailEnrichment";
+import { needsContactLookup } from "@/services/contactEnrichment";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { addProspectsToCalls } from "@/services/callsFromProspects";
@@ -111,7 +112,7 @@ const ProspectHeader = ({
   };
 
   const mappableCount = actionProspects.filter(p => p.business_address).length;
-  const enrichableCount = actionProspects.filter(p => (!p.email || p.email.toLowerCase() === 'n/a') && ((p.website && p.website.toLowerCase() !== 'n/a') || p.business_name)).length;
+  const enrichableCount = actionProspects.filter(needsContactLookup).length;
 
   return (
     <div className="space-y-4 mb-6">
