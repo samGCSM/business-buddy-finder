@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, mock } from "bun:test";
 
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { signOut: vi.fn() } } }));
+mock.module("@/integrations/supabase/client", () => ({ supabase: { auth: { signOut: mock() } } }));
 
 import { isSessionExpired } from "./session";
 

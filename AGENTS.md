@@ -8,4 +8,4 @@
 - SECURITY DEFINER RPCs must check the caller with the helpers above, never trust id/role parameters. Why: parameters come from the browser.
 - Cross-user notifications use the `send_notification` RPC. Why: users cannot write other users' notification rows.
 - Session max age lives in `src/lib/session.ts`. Why: single place for the expiry rule.
-- Tests: Vitest 2 (Vite 5 compatible); run `bunx vitest run --maxWorkers=2 --minWorkers=1`.
+- Tests: Bun's built-in runner (`bun test`), importing from `bun:test`; no Vitest/jsdom packages. Why: Vitest versions compatible with Vite 5 carry a critical advisory. Test files are excluded from `tsconfig.app.json`.
