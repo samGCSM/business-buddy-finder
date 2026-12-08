@@ -7,7 +7,13 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MessageSquare, Upload, Settings } from "lucide-react";
+import { MessageSquare, Upload, Settings, Trash2 } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { toast } from "@/hooks/use-toast";
+import { removeProspectFromCalls } from "@/services/callsFromProspects";
 import { useCurrentAppUser } from "@/hooks/useCurrentAppUser";
 import { useCallsDashboard } from "@/hooks/useCallsDashboard";
 import { useThisWeekCalls, CallTaskRow } from "@/hooks/useThisWeekCalls";
@@ -23,6 +29,8 @@ const CallsThisWeek = () => {
   const { data: counts, refresh: refreshDash } = useCallsDashboard(user?.id);
   const { tasks, refresh } = useThisWeekCalls(user?.id);
   const [noteTask, setNoteTask] = useState<CallTaskRow | null>(null);
+  const [removeTask, setRemoveTask] = useState<CallTaskRow | null>(null);
+  const [removing, setRemoving] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
 
@@ -43,6 +51,21 @@ const CallsThisWeek = () => {
   });
 
   const refreshAll = () => { refresh(); refreshDash(); };
+
+  const confirmRemove = async () => {
+    if (!removeTask) return;
+    setRemoving(true);
+    try {
+      await removeProspectFromCalls(removeTask.id, removeTask.account_id);
+      toast({ title: "Removed from this week's calls" });
+      setRemoveTask(null);
+      refreshAll();
+    } catch (e: any) {
+      toast({ title: "Error", description: e?.message || "Could not remove", variant: "destructive" });
+    } finally {
+      setRemoving(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -101,11 +124,12 @@ const CallsThisWeek = () => {
                   <TableHead>Rollover</TableHead>
                   <TableHead>Territory</TableHead>
                   <TableHead>Notes</TableHead>
+                  <TableHead className="w-10" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filtered.length === 0 && (
-                  <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground py-8">No calls this week.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground py-8">No calls this week.</TableCell></TableRow>
                 )}
                 {filtered.map((t) => (
                   <TableRow key={t.id}>
@@ -121,6 +145,19 @@ const CallsThisWeek = () => {
                         <MessageSquare className="h-4 w-4" />
                       </Button>
                     </TableCell>
+                    <TableCell>
+                      {t.account?.source === "prospect" && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Remove ${t.account.account_name} from this week's calls`}
+                          title="Remove from this week's calls"
+                          onClick={() => setRemoveTask(t)}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -128,6 +165,23 @@ const CallsThisWeek = () => {
           </div>
         </Card>
       </div>
+
+      <AlertDialog open={!!removeTask} onOpenChange={(v) => !v && setRemoveTask(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove from this week's calls?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Remove {removeTask?.account?.account_name} from this week's calls? Notes logged on this call will also be removed. The prospect stays in your Prospect list.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removing}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={(e) => { e.preventDefault(); confirmRemove(); }} disabled={removing}>
+              {removing ? "Removing..." : "Remove"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {user && (
         <NotesDrawer

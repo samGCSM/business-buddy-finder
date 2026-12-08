@@ -14,7 +14,7 @@ export const generateSpreadsheet = (prospects: Prospect[]) => {
       'Owner Name': prospect.owner_name || '',
       'Status': prospect.status || '',
       'Priority': prospect.priority || '',
-      'Territory': prospect.territory || '',
+      'Area': prospect.territory || '',
       'Last Contact': prospect.last_contact ? new Date(prospect.last_contact).toLocaleDateString() : '',
       'Rating': prospect.rating || '',
       'Review Count': prospect.review_count || '',

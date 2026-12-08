@@ -36,7 +36,7 @@ export const useTerritories = () => {
       console.error('Error fetching territories:', error);
       toast({
         title: "Error",
-        description: "Failed to load territories",
+        description: "Failed to load areas",
         variant: "destructive",
       });
     } finally {
@@ -68,7 +68,7 @@ export const useTerritories = () => {
       
       toast({
         title: "Success",
-        description: "Territory added successfully",
+        description: "Area added successfully",
       });
       
       return true;
@@ -77,8 +77,8 @@ export const useTerritories = () => {
       toast({
         title: "Error",
         description: error.message.includes('unique constraint') 
-          ? "Territory with this name already exists" 
-          : "Failed to add territory",
+          ? "Area with this name already exists" 
+          : "Failed to add area",
         variant: "destructive",
       });
       return false;
@@ -107,7 +107,7 @@ export const useTerritories = () => {
 
       toast({
         title: "Success",
-        description: `Territory ${active ? 'activated' : 'deactivated'} successfully`,
+        description: `Area ${active ? 'activated' : 'deactivated'} successfully`,
       });
       
       return true;
@@ -115,7 +115,7 @@ export const useTerritories = () => {
       console.error('Error updating territory:', error);
       toast({
         title: "Error",
-        description: "Failed to update territory",
+        description: "Failed to update area",
         variant: "destructive",
       });
       return false;

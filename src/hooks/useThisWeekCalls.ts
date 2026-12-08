@@ -20,6 +20,7 @@ export interface CallTaskRow {
     date_last_sale: string | null;
     region: string | null;
     territory: string | null;
+    source: string | null;
   } | null;
   last_note?: {
     note: string;
@@ -45,7 +46,7 @@ export const useThisWeekCalls = (userId?: number | null) => {
     const { data, error } = await (supabase.from as any)("call_tasks")
       .select(
         `id, account_id, assigned_salesperson_id, territory, week_start_date, status, priority, rollover_count, due_date, completed_at,
-         account:accounts(id, customer_number, account_name, date_last_sale, region, territory)`
+         account:accounts(id, customer_number, account_name, date_last_sale, region, territory, source)`
       )
       .eq("assigned_salesperson_id", userId)
       .eq("week_start_date", weekStart)

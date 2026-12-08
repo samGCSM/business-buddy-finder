@@ -41,7 +41,7 @@ const ProspectTableHeader = ({ onSort, sortConfig, allSelected, someSelected, on
           {renderSortButton("Business Name", "business_name")}
         </TableHead>
         <TableHead className="w-[60px]">Notes</TableHead>
-        <TableHead>{renderSortButton("Territory", "territory")}</TableHead>
+        <TableHead>{renderSortButton("Area", "territory")}</TableHead>
         <TableHead>{renderSortButton("Website", "website")}</TableHead>
         <TableHead className="max-w-[150px]">{renderSortButton("Email", "email")}</TableHead>
         <TableHead>{renderSortButton("Address", "business_address")}</TableHead>

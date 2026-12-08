@@ -39,19 +39,19 @@ const TerritoryManager = ({ userId }: TerritoryManagerProps) => {
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="gap-2">
           <MapPin className="h-4 w-4" />
-          Manage Territories
+          Manage Areas
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Manage Territories</DialogTitle>
+          <DialogTitle>Manage Areas</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <form onSubmit={handleSubmit} className="flex gap-2">
             <Input
               value={newTerritory}
               onChange={(e) => setNewTerritory(e.target.value)}
-              placeholder="Enter new territory name"
+              placeholder="Enter new area name"
             />
             <Button type="submit" disabled={!newTerritory.trim()}>
               Add
@@ -59,12 +59,12 @@ const TerritoryManager = ({ userId }: TerritoryManagerProps) => {
           </form>
           
           {isLoading ? (
-            <div>Loading territories...</div>
+            <div>Loading areas...</div>
           ) : (
             <div className="space-y-4">
               {territories.length === 0 ? (
                 <div className="text-center text-gray-500">
-                  No territories added yet
+                  No areas added yet
                 </div>
               ) : (
                 territories.map((territory) => (

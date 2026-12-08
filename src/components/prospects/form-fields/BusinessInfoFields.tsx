@@ -55,15 +55,15 @@ const BusinessInfoFields = ({
         />
       </div>
       <div className="relative z-50">
-        <Label htmlFor="territory">Territory</Label>
+        <Label htmlFor="territory">Area</Label>
         {territories.length > 0 ? (
           <Select
             value={territory}
             onValueChange={onTerritoryChange}
           >
             <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select a territory">
-                {territory || "Select a territory"}
+              <SelectValue placeholder="Select an area">
+                {territory || "Select an area"}
               </SelectValue>
             </SelectTrigger>
             <SelectContent 

@@ -36,8 +36,8 @@ const TerritorySelectCell = ({
         onValueChange={handleTerritoryChange}
       >
         <SelectTrigger className="w-[200px]">
-          <SelectValue placeholder="Select a territory">
-            {currentTerritory || "Select a territory"}
+          <SelectValue placeholder="Select an area">
+            {currentTerritory || "Select an area"}
           </SelectValue>
         </SelectTrigger>
         <SelectContent>

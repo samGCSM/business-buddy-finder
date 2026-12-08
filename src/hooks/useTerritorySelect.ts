@@ -28,7 +28,7 @@ export const useTerritorySelect = ({ initialTerritory, prospectId, onUpdate }: U
       
       toast({
         title: "Success",
-        description: "Territory updated successfully",
+        description: "Area updated successfully",
       });
       
       onUpdate();
@@ -37,7 +37,7 @@ export const useTerritorySelect = ({ initialTerritory, prospectId, onUpdate }: U
       setCurrentTerritory(initialTerritory || ""); // Reset on error
       toast({
         title: "Error",
-        description: "Failed to update territory",
+        description: "Failed to update area",
         variant: "destructive",
       });
     }

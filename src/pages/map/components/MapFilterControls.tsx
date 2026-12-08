@@ -34,10 +34,10 @@ const MapFilterControls = ({
         onValueChange={setSelectedTerritory}
       >
         <SelectTrigger className="w-44 h-9">
-          <SelectValue placeholder="Filter by Territory" />
+          <SelectValue placeholder="Filter by Area" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="all">All Territories</SelectItem>
+          <SelectItem value="all">All Areas</SelectItem>
           {territories.map((territory) => (
             <SelectItem key={territory} value={territory}>
               {territory}

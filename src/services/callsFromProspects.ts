@@ -27,12 +27,20 @@ export const addProspectsToCalls = async (
 
       // Find or create account
       const { data: existing, error: findErr } = await (supabase.from as any)("accounts")
-        .select("id")
+        .select("id, active")
         .eq("customer_number", customerNumber)
         .maybeSingle();
       if (findErr) throw findErr;
 
       let accountId: string | null = existing?.id ?? null;
+
+      // Reactivate an account that was deactivated when it was removed from the Calls Report
+      if (existing && existing.active === false) {
+        const { error: reactivateErr } = await (supabase.from as any)("accounts")
+          .update({ active: true })
+          .eq("id", existing.id);
+        if (reactivateErr) throw reactivateErr;
+      }
 
       if (!accountId) {
         const { data: created, error: createErr } = await (supabase.from as any)("accounts")
@@ -77,4 +85,20 @@ export const addProspectsToCalls = async (
   }
 
   return result;
+};
+
+/**
+ * Take a prospect-added entry off the Calls Report. The prospect itself is untouched.
+ * The linked account is deactivated so the weekly seed does not put it straight back;
+ * `addProspectsToCalls` reactivates it when the prospect is added again.
+ */
+export const removeProspectFromCalls = async (taskId: string, accountId: string): Promise<void> => {
+  const { error: taskErr } = await (supabase.from as any)("call_tasks").delete().eq("id", taskId);
+  if (taskErr) throw taskErr;
+
+  const { error: accountErr } = await (supabase.from as any)("accounts")
+    .update({ active: false })
+    .eq("id", accountId)
+    .eq("source", "prospect");
+  if (accountErr) throw accountErr;
 };
