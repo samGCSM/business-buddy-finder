@@ -11,4 +11,4 @@
 - Tests: Bun's built-in runner (`bun test`), importing from `bun:test`; no Vitest/jsdom packages. Why: Vitest versions compatible with Vite 5 carry a critical advisory. Test files are excluded from `tsconfig.app.json`.
 
 ## Contact enrichment
-- All lookups go through `src/services/contactEnrichment.ts` → `enrich-prospect-contact` edge function (LeadOcean people search, then one person enrich). Why: one place for the fill-blanks-only rule and the billed-record budget; `enrich-prospect-email` (Hunter) is kept but unused.
+- All lookups go through `src/services/contactEnrichment.ts` → `enrich-prospect-contact` edge function (LeadOcean people search, one person reveal with email and phone, then at most one company-email fallback). Why: one place for the fill-blanks-only rule and the billed-record budget; company main lines never populate owner_phone; `enrich-prospect-email` (Hunter) is kept but unused.

@@ -3,6 +3,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { z } from 'npm:zod@3'
+import { enrichSelectedPerson } from './enrichment.ts'
 
 const API = 'https://api.leadocean.io'
 // LeadOcean labels levels loosely ("Owner", "C-Team", "c_suite"), so rank by pattern.
@@ -78,35 +79,6 @@ async function findPerson(domain: string | undefined, companyName: string | unde
   return null
 }
 
-const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
-
-function extract(person: Row, domain?: string) {
-  const emails: Row[] = person?.contact_data?.contact_emails ?? []
-  const phones: Row[] = person?.contact_data?.contact_phones ?? []
-  const addr = (e: Row) => str(e?.email ?? e?.address ?? e?.value)
-  const usable = emails.filter((e) => addr(e) && !['invalid', 'bounced'].includes(String(e?.status ?? '').toLowerCase()))
-  const atDomain = domain ? usable.find((e) => addr(e)!.toLowerCase().endsWith(`@${domain.replace(/^www\./, '')}`)) : null
-  const work = atDomain ?? usable.find((e) => e?.type === 'work')
-  const ownerEmail = addr(work ?? usable[0])
-  const num = (p: Row) => str(p?.phone ?? p?.number ?? p?.value)
-  const mobile = phones.find((p) => num(p) && String(p?.type).toLowerCase() === 'mobile') ??
-    phones.find((p) => num(p) && String(p?.type).toLowerCase() === 'direct') ??
-    phones.find((p) => num(p))
-  const p = person?.profile_data ?? {}
-  const ownerName = str(p.profile_full_name) ??
-    str([p.profile_first_name, p.profile_last_name].filter(Boolean).join(' '))
-  const job = person?.contact_data?.contact_current_experiences?.[0]
-  return {
-    found: Boolean(ownerName || ownerEmail || mobile),
-    ownerName,
-    ownerEmail,
-    ownerPhone: mobile ? num(mobile) : null,
-    // Only a work address is good enough to stand in as the business email.
-    email: work ? addr(work) : null,
-    title: str(job?.job_title),
-    company: str(job?.company_name),
-  }
-}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
@@ -130,12 +102,10 @@ Deno.serve(async (req) => {
     const key = Deno.env.get('LEADOCEAN_API_KEY')
     if (!key) return json(500, { error: 'LeadOcean is not set up yet' })
 
-    const row = await findPerson(domain?.replace(/^www\./, ''), companyName, key)
-    if (!row) return json(200, { found: false })
-
-    const person = await leadOcean('/v1/people/enrich', { person_id: personId(row)!, reveal_email: 'true' }, key)
-    if (!person?.data) return json(200, { found: false })
-    return json(200, extract(person.data, domain))
+    const normalizedDomain = domain?.replace(/^www\./, '')
+    const row = await findPerson(normalizedDomain, companyName, key)
+    const result = await enrichSelectedPerson(row, normalizedDomain, (path, params) => leadOcean(path, params, key))
+    return json(200, result)
   } catch (error) {
     if (error instanceof LeadOceanError) {
       console.error('LeadOcean error', error.status, error.message)

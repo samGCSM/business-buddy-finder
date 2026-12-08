@@ -21,6 +21,12 @@ describe("contact enrichment", () => {
     expect(extractDomain("https://www.Acme-Roofing.com/contact")).toBe("acme-roofing.com");
   });
 
+  test("saves company inbox separately while preserving the existing owner's name", () => {
+    expect(buildContactUpdate({ ...blank, owner_name: "Pat Lee" }, {
+      found: true, ownerName: "Other Person", email: "info@acme.com", ownerEmail: null, ownerPhone: null,
+    })).toEqual({ email: "info@acme.com" });
+  });
+
   test("a prospect with an email and a named contact is skipped", () => {
     expect(needsContactLookup({ ...blank, email: "a@b.com", owner_name: "Sam", website: "b.com", business_name: "B" })).toBe(false);
     expect(needsContactLookup({ ...blank, email: "a@b.com", website: "N/A", business_name: "B" })).toBe(true);
