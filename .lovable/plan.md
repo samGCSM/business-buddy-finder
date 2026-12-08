@@ -1,46 +1,46 @@
-# Add Prospects to Calls Report
+# Refresh fix, remove from Calls Report, and Territory -> Area
 
-Let salespeople push a prospect (or many selected prospects) from the Prospect page onto their weekly Calls Report list.
+## 1. "Page not found" when refreshing
 
-## How it works
+The error text comes from Netlify, so this affects the copy of the app hosted there. Any page other than the home page (Prospects, Calls Report, Search, and so on) fails on refresh because Netlify looks for a real file at that address and finds none.
 
-The Calls Report is driven by `call_tasks`, which require an `accounts` row (accounts have a unique `customer_number`). Prospects live in a separate `prospects` table with no customer number. To bridge them we auto-create a matching account for each prospect on first push, then create a call task for the current week.
+Fix: add a small hosting rule file that tells Netlify to always serve the app and let it open the right page. After this is in place and the Netlify site redeploys, refreshing on any page will work. Nothing changes for the lovable.app address.
 
-### User-facing behavior
+## 2. Remove a prospect from this week's Calls Report
 
-On the Prospect page:
-- New row action button "Add to Calls" (phone icon) on each prospect row.
-- New bulk button "Add to Calls Report" in the header, visible when one or more prospects are checkbox-selected (matches the existing bulk selection pattern used for Enrich/Export/Delete).
+- On the Calls Report, every row that was added from the Prospect list gets a remove (trash) button at the far right.
+- Clicking it asks for confirmation ("Remove <business> from this week's calls? Notes logged on this call will also be removed."), then takes it off the list and refreshes the tiles at the top.
+- The prospect itself stays untouched in the Prospect list and can be added back to the Calls Report at any time.
+- Regular imported customer accounts do not get the button; only prospect-added rows do.
 
-Both actions:
-1. For each selected prospect, find-or-create an `accounts` row using the prospect's business name and address.
-2. Insert a `call_tasks` row for the current week (Monday), assigned to the logged-in user, status `not_called`. Duplicates for the same account/week are skipped via the existing unique constraint.
-3. Show a toast: "X added to Calls Report, Y already on this week's list."
+## 3. Rename Territory to Area (Prospect side)
 
-### Account creation rules
+Change the wording everywhere the prospect grouping is shown:
 
-For a prospect with no linked account:
-- `customer_number`: `PR-<prospect.id first 8 chars>` (guarantees uniqueness, marks it as prospect-sourced).
-- `account_name`: prospect.business_name.
-- `territory`: prospect.territory (nullable).
-- `assigned_salesperson_id`: current user id.
-- `source`: `'prospect'`.
-- `notes`: prospect.business_address (so the address travels over).
+- Prospect table column header: Territory -> Area
+- Filter dropdown on Prospect and Prospect Map: "Filter by Area", "All Areas"
+- "Manage Territories" button and popup -> "Manage Areas", including "Enter new area name" and "Loading areas..."
+- Edit/Add prospect form: label "Area", placeholder "Select an area"
+- Row dropdown placeholder: "Select an area"
+- Messages: "Area added successfully", "Area updated successfully", "Area with this name already exists", "Failed to load areas", etc.
+- Excel export column: "Area"
 
-Matching an existing account uses `customer_number = 'PR-<id>'` so re-adding the same prospect reuses its account instead of duplicating.
+Left as "Territory" on purpose:
 
-## Files to change
+- The Calls Report, Accounts, and Import screens, where Territory means the salesperson's actual sales territory (and matches the "Territory Final" column in the import spreadsheet).
+- The "Out of Territory" prospect status.
 
-- `src/components/prospects/table/ProspectActions.tsx` — add phone-icon button "Add to Calls".
-- `src/components/prospects/ProspectTableRow.tsx` — wire the new action handler through.
-- `src/components/prospects/ProspectsTable.tsx` — add `handleAddToCalls(ids: string[])`, pass single-row handler down, and expose a bulk button when `selectedIds.size > 0`.
-- `src/components/prospects/ProspectHeader.tsx` — add "Add to Calls Report" bulk button next to existing bulk actions.
-- New helper `src/services/callsFromProspects.ts` — `addProspectsToCalls(prospects, salespersonId)` that does find-or-create account + insert call_tasks (using existing `getWeekStart` and the `account_id,week_start_date` unique constraint).
+If these should also change, say so and they will be included.
 
-No database migration needed; existing tables and constraints cover this.
+## Technical details
 
-## Out of scope
-
-- No changes to the Calls Report page itself; new tasks appear automatically on next load.
-- No back-link from an account back to its originating prospect beyond the `PR-<id>` customer number convention.
-- No bulk selection changes in Bulk Search (this is Prospect page only, per the request).
+- Add `public/_redirects` containing `/*  /index.html  200` (Netlify SPA fallback). No router changes.
+- New `removeProspectFromCalls(taskId, accountId)` in `src/services/callsFromProspects.ts`:
+  - delete the `call_tasks` row (its `call_notes` cascade via the existing foreign key);
+  - set the linked `accounts` row `active = false`. This is required because `roll_over_and_seed_week` re-creates a task for any active account with no tasks, which would otherwise bring the row straight back on the next load.
+  - `addProspectsToCalls` sets `active = true` again when it finds an existing `PR-` account, so re-adding works.
+- `useThisWeekCalls.ts`: also select `account.source` so the row can tell prospect-added entries apart (`source = 'prospect'`).
+- `CallsThisWeek.tsx`: new trailing column with a Trash2 button and an AlertDialog confirmation; calls `refreshAll()` afterwards. Update the empty-state `colSpan`.
+- Add a small test for the remove rule (task deleted, account deactivated, prospect row not touched) if a test setup exists; otherwise verify in the browser.
+- Territory -> Area is copy-only: `ProspectTableHeader.tsx`, `ProspectHeader.tsx`, `TerritoryManager.tsx`, `TerritorySelectCell.tsx`, `BusinessInfoFields.tsx`, `MapFilterControls.tsx`, `useTerritories.ts`, `useTerritorySelect.ts`, `exportData.ts`. Database columns, table names, file names and variable names stay as `territory`.
+- Save the "Area" naming preference to project memory.
