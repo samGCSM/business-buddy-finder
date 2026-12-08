@@ -1,3 +1,4 @@
+import { useHorizontalDragScroll } from "@/hooks/useHorizontalDragScroll";
 import type { User } from "@/types/user";
 import { UserTableHeader } from "./UserTableHeader";
 import { UserTableRow } from "./UserTableRow";
@@ -28,6 +29,7 @@ type SortDirection = 'asc' | 'desc';
 type LoginFilter = 'all' | 'recent' | 'inactive' | 'never';
 
 export const UserTable = ({ users, setUsers, setSelectedUserId, userRole = 'admin', userId }: UserTableProps) => {
+  const dragRef = useHorizontalDragScroll();
   const { isLoading } = useUserData(setUsers);
   const { handleDeleteUser, handleReassignAndDelete, handleUpdateUser } = useUserActions(users, setUsers);
   const [sortField, setSortField] = useState<SortField>('email');
@@ -157,7 +159,7 @@ export const UserTable = ({ users, setUsers, setSelectedUserId, userRole = 'admi
         </div>
       </div>
       
-      <div className="overflow-x-auto">
+      <div ref={dragRef} className="overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200">
           <UserTableHeader 
             onSort={handleSort} 

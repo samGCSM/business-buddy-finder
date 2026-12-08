@@ -75,3 +75,8 @@
     @apply bg-background text-foreground;
   }
 }
+@layer utilities {
+  [data-drag-scrollable="true"] { cursor: grab; }
+  [data-drag-scrollable="true"] :is(a, button, input, textarea, select, label, [role="button"], [role="checkbox"], [role="combobox"], [role="switch"], [role="slider"], [role="link"], [contenteditable="true"]) { cursor: auto; }
+  [data-dragging="true"], [data-dragging="true"] * { cursor: grabbing !important; user-select: none !important; }
+}

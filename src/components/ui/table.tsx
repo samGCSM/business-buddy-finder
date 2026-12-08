@@ -1,13 +1,20 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
+import { useHorizontalDragScroll } from "@/hooks/useHorizontalDragScroll"
 
 const Table = React.forwardRef<
   HTMLTableElement,
   React.HTMLAttributes<HTMLTableElement>
 >(({ className, ...props }, ref) => {
+  const dragRef = useHorizontalDragScroll();
+  const [scrollWidth, setScrollWidth] = React.useState(0);
   const topScrollRef = React.useRef<HTMLDivElement>(null);
-  const tableScrollRef = React.useRef<HTMLDivElement>(null);
+  const tableScrollRef = React.useRef<HTMLDivElement | null>(null);
+  const setTableScrollRef = React.useCallback((node: HTMLDivElement | null) => {
+    tableScrollRef.current = node;
+    dragRef(node);
+  }, [dragRef]);
 
   React.useEffect(() => {
     const topScroll = topScrollRef.current;
@@ -27,10 +34,17 @@ const Table = React.forwardRef<
       }
     };
 
+    const measure = () => setScrollWidth(tableScroll.scrollWidth);
+    const observer = new ResizeObserver(measure);
+    observer.observe(tableScroll);
+    if (tableScroll.firstElementChild) observer.observe(tableScroll.firstElementChild);
+    measure();
+
     topScroll.addEventListener('scroll', handleTopScroll);
     tableScroll.addEventListener('scroll', handleTableScroll);
 
     return () => {
+      observer.disconnect();
       topScroll.removeEventListener('scroll', handleTopScroll);
       tableScroll.removeEventListener('scroll', handleTableScroll);
     };
@@ -41,11 +55,11 @@ const Table = React.forwardRef<
       {/* Top scroll container */}
       <div ref={topScrollRef} className="overflow-x-auto border-b mb-2">
         <div style={{ height: '16px', minWidth: '100%' }}>
-          <div style={{ width: '200%', height: '1px' }}></div>
+          <div style={{ width: scrollWidth, height: '1px' }}></div>
         </div>
       </div>
       {/* Main table container */}
-      <div ref={tableScrollRef} className="overflow-x-auto">
+      <div ref={setTableScrollRef} className="overflow-x-auto">
         <table
           ref={ref}
           className={cn("w-full caption-bottom text-sm", className)}

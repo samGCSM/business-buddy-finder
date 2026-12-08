@@ -1,3 +1,4 @@
+import { useHorizontalDragScroll } from "@/hooks/useHorizontalDragScroll";
 
 import * as XLSX from 'xlsx';
 import { useState, useEffect } from "react";
@@ -22,6 +23,7 @@ const BusinessResultsTable = ({
   radius = 10, // Default radius if not provided
   onResultsChange 
 }: BusinessResultsTableProps) => {
+  const dragRef = useHorizontalDragScroll();
   const [currentResults, setCurrentResults] = useState<Business[]>(results);
   
   // Synchronize internal state with incoming props
@@ -85,7 +87,7 @@ const BusinessResultsTable = ({
         radius={radius}
         onExport={handleExport}
       />
-      <div className="overflow-x-auto bg-white rounded-lg shadow">
+      <div ref={dragRef} className="overflow-x-auto bg-white rounded-lg shadow">
         <table className="min-w-full divide-y divide-gray-200">
           <BusinessTableHeader showDeleteColumn={true} />
           <tbody className="bg-white divide-y divide-gray-200">
