@@ -1,0 +1,11 @@
+
+## Auth and data access
+- Sign-in is Supabase Auth (`signInWithPassword`); `public.users.auth_user_id` links the app user row. Why: RLS needs a real session.
+- `localStorage.currentUser` is a display cache only; never use it as an authorization check. Why: it is client-editable.
+- Every table policy is `TO authenticated` and built from `current_user_id()`, `can_access_user(user_id)`, `is_app_manager()`, `is_app_admin()`. Why: one definition of own/team/admin scope.
+- Roles stay on `users.type`/`role`, protected by column-level grants (clients may only update name and activity counters). Why: existing data model; role changes go through the `admin-users` edge function.
+- Creating users, role/supervisor changes, setting another user's password and deleting users go through `supabase/functions/admin-users` (via `src/services/adminUsers.ts`). Why: needs the service role and Auth admin API.
+- SECURITY DEFINER RPCs must check the caller with the helpers above, never trust id/role parameters. Why: parameters come from the browser.
+- Cross-user notifications use the `send_notification` RPC. Why: users cannot write other users' notification rows.
+- Session max age lives in `src/lib/session.ts`. Why: single place for the expiry rule.
+- Tests: Vitest 2 (Vite 5 compatible); run `bunx vitest run --maxWorkers=2 --minWorkers=1`.

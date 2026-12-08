@@ -588,7 +588,6 @@ export type Database = {
           full_name: string | null
           id: number
           lastLogin: string | null
-          password: string | null
           region: string | null
           role: string | null
           savedSearches: number | null
@@ -605,7 +604,6 @@ export type Database = {
           full_name?: string | null
           id: number
           lastLogin?: string | null
-          password?: string | null
           region?: string | null
           role?: string | null
           savedSearches?: number | null
@@ -621,7 +619,6 @@ export type Database = {
           full_name?: string | null
           id?: number
           lastLogin?: string | null
-          password?: string | null
           region?: string | null
           role?: string | null
           savedSearches?: number | null
@@ -661,6 +658,7 @@ export type Database = {
       }
     }
     Functions: {
+      can_access_user: { Args: { _target: number }; Returns: boolean }
       current_user_id: { Args: Record<PropertyKey, never>; Returns: number }
       current_user_region: { Args: Record<PropertyKey, never>; Returns: string }
       current_user_role: { Args: Record<PropertyKey, never>; Returns: string }
@@ -689,8 +687,19 @@ export type Database = {
           total_prospects: number
         }[]
       }
+      is_app_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_app_manager: { Args: Record<PropertyKey, never>; Returns: boolean }
       roll_over_and_seed_week: {
         Args: { p_salesperson_id: number; p_week_start: string }
+        Returns: undefined
+      }
+      send_notification: {
+        Args: {
+          _content: string
+          _message: string
+          _prospect_id: string
+          _recipient: number
+        }
         Returns: undefined
       }
     }

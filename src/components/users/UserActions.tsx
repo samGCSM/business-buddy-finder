@@ -1,14 +1,14 @@
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { User } from "@/types/user";
-import { saveUsers } from "@/services/userService";
+import { adminUsers } from "@/services/adminUsers";
 import { getUsers } from "@/services/userService";
 
 export const useUserActions = (users: User[], setUsers: (users: User[]) => void) => {
   const handleDeleteUser = async (id: number) => {
     try {
+      await adminUsers({ action: "delete", user_id: id, reassign_to_id: null });
       const updatedUsers = users.filter((user) => user.id !== id);
-      await saveUsers(updatedUsers);
       setUsers(updatedUsers);
       toast({
         title: "Success",
@@ -26,28 +26,8 @@ export const useUserActions = (users: User[], setUsers: (users: User[]) => void)
 
   const handleReassignAndDelete = async (userId: number, reassignToId: number | null) => {
     try {
-      // Reassign prospects if needed
-      if (reassignToId) {
-        const { error: reassignError } = await supabase
-          .from('prospects')
-          .update({ user_id: reassignToId })
-          .eq('user_id', userId);
-        if (reassignError) throw reassignError;
-      }
-
-      // Clean up related data
-      await supabase.from('territories').delete().eq('user_id', userId);
-      await supabase.from('saved_searches').delete().eq('user_id', userId);
-      await supabase.from('notifications').delete().eq('user_id', userId);
-      await supabase.from('ai_insights').delete().eq('user_id', userId);
-      await supabase.from('user_insights_tracking').delete().eq('user_id', userId);
-
-      // Delete the user
-      const { error: deleteError } = await supabase
-        .from('users')
-        .delete()
-        .eq('id', userId);
-      if (deleteError) throw deleteError;
+      // Reassigning, clean-up and removing the sign-in account all happen on the backend
+      await adminUsers({ action: "delete", user_id: userId, reassign_to_id: reassignToId });
 
       // Refresh user list
       const refreshed = await getUsers();
@@ -69,15 +49,14 @@ export const useUserActions = (users: User[], setUsers: (users: User[]) => void)
 
   const handleUpdateUser = async (id: number, updates: Partial<User>) => {
     try {
-      const { stats: _stats, ...dbUpdates } = updates as any;
-      const { error } = await supabase
-        .from('users')
-        .update(dbUpdates)
-        .eq('id', id);
-
-
-
-      if (error) throw error;
+      const { type, supervisor_id, full_name } = updates as any;
+      await adminUsers({
+        action: "update",
+        user_id: id,
+        ...(type !== undefined ? { type } : {}),
+        ...(supervisor_id !== undefined ? { supervisor_id } : {}),
+        ...(full_name !== undefined ? { full_name } : {}),
+      });
 
       toast({
         title: "Success",

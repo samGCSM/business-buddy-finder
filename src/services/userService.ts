@@ -29,31 +29,6 @@ export const getUsers = async (): Promise<User[]> => {
   return data || [];
 };
 
-export const saveUsers = async (users: User[]) => {
-  console.log('Saving users:', users);
-  for (const user of users) {
-    if (user && user.id) {
-      const { error } = await supabase
-        .from('users')
-        .upsert({
-          id: user.id,
-          email: user.email,
-          password: user.password,
-          type: user.type,
-          full_name: user.full_name,
-          lastLogin: user.lastLogin,
-          totalSearches: user.totalSearches,
-          savedSearches: user.savedSearches
-        });
-
-      if (error) {
-        console.error('Error saving user:', error);
-        throw error;
-      }
-    }
-  }
-};
-
 export const setCurrentUser = async (user: User | null) => {
   console.log('Setting current user:', user);
   if (user) {

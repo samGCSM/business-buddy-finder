@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
-import { saveUsers } from "@/services/userService";
+import { getUsers } from "@/services/userService";
+import { adminUsers } from "@/services/adminUsers";
 import type { User } from "@/types/user";
 
 interface AddUserFormProps {
@@ -17,21 +18,22 @@ export const AddUserForm = ({ users, setUsers }: AddUserFormProps) => {
 
   const handleAddUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newUser: User = {
-      id: users.length + 1,
-      email: newUserEmail,
-      password: newUserPassword,
-      full_name: newUserFullName,
-      type: "user",
-      lastLogin: null,
-      totalSearches: 0,
-      savedSearches: 0,
-    };
+    if (newUserPassword.length < 6) {
+      toast({
+        title: "Error",
+        description: "Password must be at least 6 characters",
+        variant: "destructive",
+      });
+      return;
+    }
     try {
-      console.log('Adding new user:', newUser);
-      const updatedUsers = [...users, newUser];
-      await saveUsers(updatedUsers);
-      setUsers(updatedUsers);
+      await adminUsers({
+        action: "create",
+        email: newUserEmail,
+        password: newUserPassword,
+        full_name: newUserFullName,
+      });
+      setUsers(await getUsers());
       setNewUserEmail("");
       setNewUserPassword("");
       setNewUserFullName("");
@@ -40,10 +42,10 @@ export const AddUserForm = ({ users, setUsers }: AddUserFormProps) => {
         description: "User added successfully",
       });
     } catch (error) {
-      console.error('Error adding user:', error);
+      console.error('Error adding user');
       toast({
         title: "Error",
-        description: "Failed to add user",
+        description: error instanceof Error ? error.message : "Failed to add user",
         variant: "destructive",
       });
     }

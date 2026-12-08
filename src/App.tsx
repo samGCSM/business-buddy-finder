@@ -15,6 +15,7 @@ import Notifications from "./pages/Notifications";
 import CallsThisWeek from "./pages/calls/CallsThisWeek";
 import AccountsAdmin from "./pages/calls/AccountsAdmin";
 import ImportAccounts from "./pages/calls/ImportAccounts";
+import AuthSync from "./components/auth/AuthSync";
 
 
 const queryClient = new QueryClient();
@@ -25,6 +26,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
+        <AuthSync />
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />

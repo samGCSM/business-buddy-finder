@@ -5,6 +5,7 @@ import MobileNavigation from "./navigation/MobileNavigation";
 import DesktopNavigation from "./navigation/DesktopNavigation";
 import NotificationIndicator from "./notifications/NotificationIndicator";
 import Logo from "./Logo";
+import { clearLocalSession } from "@/lib/session";
 
 const Header = ({ isAdmin, onLogout }: { isAdmin: boolean; onLogout: () => void }) => {
   const navigate = useNavigate();
@@ -13,7 +14,7 @@ const Header = ({ isAdmin, onLogout }: { isAdmin: boolean; onLogout: () => void 
     try {
       console.log("Header - Logging out");
       onLogout();
-      localStorage.removeItem('currentUser');
+      clearLocalSession();
       await supabase.auth.signOut();
       console.log("Header - Logged out successfully");
       navigate("/login");

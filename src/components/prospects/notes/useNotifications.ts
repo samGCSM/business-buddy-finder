@@ -2,50 +2,16 @@ import { supabase } from "@/integrations/supabase/client";
 
 export const sendNotification = async (recipientId: number, message: string, prospectId: string, content: string) => {
   try {
-    console.log('Sending notification to user:', recipientId);
-    const { data: existingNotifications, error: fetchError } = await supabase
-      .from('notifications')
-      .select('*')
-      .eq('user_id', recipientId)
-      .single();
-
-    if (fetchError && fetchError.code !== 'PGRST116') {
-      console.error('Error fetching notifications:', fetchError);
+    if (!recipientId) return;
+    const { error } = await (supabase.rpc as any)('send_notification', {
+      _recipient: recipientId,
+      _message: message,
+      _prospect_id: prospectId,
+      _content: content,
+    });
+    if (error) {
+      console.error('Error sending notification:', error);
       return;
-    }
-
-    let notifications = existingNotifications?.notifications || [];
-    const newNotification = {
-      message,
-      content,
-      timestamp: new Date().toISOString(),
-      read: false,
-      prospectId
-    };
-
-    if (!existingNotifications) {
-      // Create new notifications record
-      const { error: insertError } = await supabase
-        .from('notifications')
-        .insert([{ 
-          user_id: recipientId,
-          notifications: [newNotification]
-        }]);
-
-      if (insertError) {
-        console.error('Error creating notification:', insertError);
-      }
-    } else {
-      // Update existing notifications
-      notifications = [...notifications, newNotification];
-      const { error: updateError } = await supabase
-        .from('notifications')
-        .update({ notifications })
-        .eq('user_id', recipientId);
-
-      if (updateError) {
-        console.error('Error updating notifications:', updateError);
-      }
     }
 
     // Trigger real-time notification

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { adminUsers } from "@/services/adminUsers";
 
 interface PasswordChangeFormProps {
   userId: string;
@@ -28,11 +29,37 @@ const PasswordChangeForm = ({ userId, onClose, isAdmin = false }: PasswordChange
       return;
     }
 
+    if (newPassword.length < 6) {
+      toast({
+        title: "Error",
+        description: "Password must be at least 6 characters",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      
-      if (error) throw error;
+      if (isAdmin) {
+        // An admin setting someone else's password
+        await adminUsers({ action: "set_password", user_id: Number(userId), password: newPassword });
+      } else {
+        // Changing your own password: prove you know the current one first
+        const { data: sessionData } = await supabase.auth.getUser();
+        const email = sessionData.user?.email;
+        if (!email) throw new Error("Not signed in");
+        const { error: verifyError } = await supabase.auth.signInWithPassword({ email, password: currentPassword });
+        if (verifyError) {
+          toast({
+            title: "Error",
+            description: "Current password is incorrect",
+            variant: "destructive",
+          });
+          return;
+        }
+        const { error } = await supabase.auth.updateUser({ password: newPassword });
+        if (error) throw error;
+      }
 
       toast({
         title: "Success",
@@ -40,7 +67,7 @@ const PasswordChangeForm = ({ userId, onClose, isAdmin = false }: PasswordChange
       });
       onClose();
     } catch (error) {
-      console.error('Error changing password:', error);
+      console.error('Error changing password');
       toast({
         title: "Error",
         description: "Failed to change password",
