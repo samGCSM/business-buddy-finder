@@ -17,7 +17,8 @@ const statusColors = {
   'Dead': '#6F5B5B',
   'NO METAL': '#AFE7F7',
   'QUOTED': '#89BBD4',
-  'OUT OF TERRITORY': '#C5516D'
+  'OUT OF TERRITORY': '#C5516D',
+  'Sent to SF': '#0D9DDA'
 };
 
 const statusOptions = [
@@ -29,7 +30,8 @@ const statusOptions = [
   'Dead',
   'NO METAL',
   'QUOTED',
-  'OUT OF TERRITORY'
+  'OUT OF TERRITORY',
+  'Sent to SF'
 ];
 
 interface StatusBadgeProps {

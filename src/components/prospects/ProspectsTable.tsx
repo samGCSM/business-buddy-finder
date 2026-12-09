@@ -8,6 +8,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { addProspectsToCalls } from "@/services/callsFromProspects";
 import { getCurrentUser } from "@/services/userService";
+import { describeSalesforceSend, sendProspectsToSalesforce } from "@/services/salesforce";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface ProspectsTableProps {
   prospects: Prospect[];
@@ -24,6 +29,7 @@ const ProspectsTable = ({ prospects, onUpdate, onSelectionChange }: ProspectsTab
   const [editingProspect, setEditingProspect] = useState<Prospect | null>(null);
   const [sortConfig, setSortConfig] = useState<SortConfig>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [salesforceProspect, setSalesforceProspect] = useState<Prospect | null>(null);
 
   // Clear selection when prospects change
   useEffect(() => {
@@ -112,6 +118,22 @@ const ProspectsTable = ({ prospects, onUpdate, onSelectionChange }: ProspectsTab
     }
   };
 
+  const confirmSendToSalesforce = async () => {
+    const prospect = salesforceProspect;
+    setSalesforceProspect(null);
+    if (!prospect) return;
+    const res = await sendProspectsToSalesforce([prospect.id]);
+    if (res.sent > 0) {
+      toast({ title: "Sent to Salesforce", description: `${prospect.business_name} was sent as a Lead.` });
+      onUpdate();
+    } else if (res.skipped > 0) {
+      toast({ title: "Already sent", description: `${prospect.business_name} was already sent to Salesforce.` });
+      onUpdate();
+    } else {
+      toast({ title: "Not sent", description: describeSalesforceSend(res), variant: "destructive" });
+    }
+  };
+
   const allSelected = sortedProspects.length > 0 && selectedIds.size === sortedProspects.length;
   const someSelected = selectedIds.size > 0 && !allSelected;
 
@@ -124,6 +146,20 @@ const ProspectsTable = ({ prospects, onUpdate, onSelectionChange }: ProspectsTab
           onSuccess={() => { setEditingProspect(null); onUpdate(); }}
         />
       )}
+      <AlertDialog open={!!salesforceProspect} onOpenChange={(open) => { if (!open) setSalesforceProspect(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Send to Salesforce</AlertDialogTitle>
+            <AlertDialogDescription>
+              Send {salesforceProspect?.business_name} to Salesforce as a Lead? Its status will change to "Sent to SF".
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmSendToSalesforce}>Send</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div className="overflow-x-auto">
         <Table className="min-w-[1200px]">
           <ProspectTableHeader
@@ -144,6 +180,7 @@ const ProspectsTable = ({ prospects, onUpdate, onSelectionChange }: ProspectsTab
                 isSelected={selectedIds.has(prospect.id)}
                 onToggleSelect={handleToggleSelect}
                 onAddToCalls={handleAddToCalls}
+                onSendToSalesforce={setSalesforceProspect}
               />
             ))}
           </TableBody>

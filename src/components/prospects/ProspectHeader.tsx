@@ -1,7 +1,7 @@
 
 import { Button } from "@/components/ui/button";
 import BulkUploadProspects from "./BulkUploadProspects";
-import { PlusCircle, Download, MapPin, Trash2, Zap, Search, Phone } from "lucide-react";
+import { PlusCircle, Download, MapPin, Trash2, Zap, Search, Phone, Send } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { generateSpreadsheet } from "@/utils/exportData";
@@ -16,6 +16,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { addProspectsToCalls } from "@/services/callsFromProspects";
 import { getCurrentUser } from "@/services/userService";
+import { describeSalesforceSend, isSentToSalesforce, sendProspectsToSalesforce } from "@/services/salesforce";
+import { useState } from "react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -58,6 +60,8 @@ const ProspectHeader = ({
 }: ProspectHeaderProps) => {
   const navigate = useNavigate();
   const { isEnriching, progress, enrichProspects } = useBulkEmailEnrichment();
+
+  const [isSendingToSalesforce, setIsSendingToSalesforce] = useState(false);
 
   const hasSelection = selectedProspects.length > 0;
   const actionProspects = hasSelection ? selectedProspects : prospects;
@@ -109,6 +113,24 @@ const ProspectHeader = ({
       description: parts.join(", ") || "Nothing to add",
       variant: res.failed > 0 && res.added === 0 ? "destructive" : "default",
     });
+  };
+
+  const salesforceReady = selectedProspects.filter(p => !isSentToSalesforce(p.status));
+
+  const handleBulkSendToSalesforce = async () => {
+    if (salesforceReady.length === 0) return;
+    setIsSendingToSalesforce(true);
+    try {
+      const res = await sendProspectsToSalesforce(salesforceReady.map(p => p.id));
+      toast({
+        title: res.sent > 0 ? "Sent to Salesforce" : "Not sent",
+        description: describeSalesforceSend(res),
+        variant: res.failed > 0 && res.sent === 0 ? "destructive" : "default",
+      });
+      if (res.sent > 0 || res.skipped > 0) onBulkUploadSuccess();
+    } finally {
+      setIsSendingToSalesforce(false);
+    }
   };
 
   const mappableCount = actionProspects.filter(p => p.business_address).length;
@@ -207,7 +229,37 @@ const ProspectHeader = ({
             </Button>
           )}
 
-
+          {hasSelection && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="gap-2 text-xs sm:text-sm bg-sky-600 text-white hover:bg-sky-700 hover:text-white border-sky-600"
+                  disabled={isSendingToSalesforce || salesforceReady.length === 0}
+                >
+                  <Send className="h-4 w-4" />
+                  <span className="hidden sm:inline">
+                    {isSendingToSalesforce ? "Sending..." : `Send to Salesforce (${salesforceReady.length})`}
+                  </span>
+                  <span className="sm:hidden">SF</span>
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Send to Salesforce</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Send {salesforceReady.length} selected prospect(s) to Salesforce as Leads? Their status will change to "Sent to SF".
+                    {selectedProspects.length > salesforceReady.length &&
+                      ` ${selectedProspects.length - salesforceReady.length} already sent will be skipped.`}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleBulkSendToSalesforce}>Send</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
 
           {hasSelection && (
             <AlertDialog>

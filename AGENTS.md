@@ -15,3 +15,6 @@
 
 ## List scrolling
 - Use `useHorizontalDragScroll` on table scroll containers (shared Table and native lists), with rules in `src/lib/horizontalDrag.ts`; keep touch scrolling native and exclude interactive controls. Why: consistent sideways dragging without breaking list actions.
+
+## Salesforce hand-off
+- Leads go through `src/services/salesforce.ts` → `send-prospects-to-salesforce` edge function, which posts each prospect to the Zapier webhook in the `ZAPIER_SALESFORCE_WEBHOOK_URL` secret and sets the sent status server-side; field mapping lives in its `payload.ts`. Why: the webhook link stays private, the caller's RLS decides which prospects can be sent, and already-sent prospects are skipped in one place.
