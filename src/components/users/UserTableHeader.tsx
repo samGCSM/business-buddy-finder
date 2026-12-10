@@ -42,6 +42,11 @@ export const UserTableHeader = ({ onSort, sortField, sortDirection, isSupervisor
             Supervisor
           </th>
         )}
+        {!isSupervisor && (
+          <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+            Salesforce ID
+          </th>
+        )}
         {renderSortableHeader('lastLogin', 'Last Login')}
         {renderSortableHeader('totalSearches', 'Searches (30d)')}
         {renderSortableHeader('savedSearches', 'Saved Searches')}

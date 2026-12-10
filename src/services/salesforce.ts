@@ -51,3 +51,6 @@ export const describeSalesforceSend = (r: SalesforceSendResult) => {
   const summary = parts.join(", ") || "Nothing to send";
   return r.error ? `${summary}. ${r.error}.` : summary;
 };
+
+/** Salesforce User IDs start with 005 and are 15 or 18 letters and digits. */
+export const isSalesforceUserId = (value: string) => /^005[A-Za-z0-9]{12}(?:[A-Za-z0-9]{3})?$/.test(value.trim());

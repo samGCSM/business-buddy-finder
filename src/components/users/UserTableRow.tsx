@@ -12,6 +12,8 @@ import type { User } from "@/types/user";
 import { useState } from "react";
 import { LastLoginStatus } from "./LastLoginStatus";
 import { DeleteUserDialog } from "./DeleteUserDialog";
+import { isSalesforceUserId } from "@/services/salesforce";
+import { toast } from "@/hooks/use-toast";
 
 interface UserTableRowProps {
   user: User;
@@ -41,6 +43,7 @@ export const UserTableRow = ({
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [fullName, setFullName] = useState(user.full_name || '');
+  const [salesforceId, setSalesforceId] = useState(user.salesforce_user_id || '');
 
   // Skip rendering if supervisor is viewing and this is not one of their team members
   if (isSupervisor && user.supervisor_id !== currentUserId) {
@@ -69,6 +72,24 @@ export const UserTableRow = ({
       await onUpdateUser(user.id, { full_name: fullName });
     } catch (error) {
       console.error('Error updating full name:', error);
+    }
+  };
+
+  const handleSalesforceIdSave = async () => {
+    const next = salesforceId.trim();
+    if (next === (user.salesforce_user_id || '')) return;
+    if (next && !isSalesforceUserId(next)) {
+      toast({
+        title: "Check the Salesforce ID",
+        description: "It should be 15 or 18 letters and digits starting with 005.",
+        variant: "destructive",
+      });
+      return;
+    }
+    try {
+      await onUpdateUser(user.id, { salesforce_user_id: next || null });
+    } catch (error) {
+      console.error('Error updating Salesforce ID:', error);
     }
   };
 
@@ -136,6 +157,22 @@ export const UserTableRow = ({
             </Select>
           ) : (
             getSupervisorName()
+          )}
+        </td>
+      )}
+      {!isSupervisor && (
+        <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
+          {isEditing ? (
+            <Input
+              value={salesforceId}
+              onChange={(e) => setSalesforceId(e.target.value)}
+              onBlur={handleSalesforceIdSave}
+              placeholder="005..."
+              aria-label={`Salesforce ID for ${user.full_name || user.email}`}
+              className="w-[200px] font-mono"
+            />
+          ) : (
+            <span className="font-mono">{user.salesforce_user_id || '-'}</span>
           )}
         </td>
       )}

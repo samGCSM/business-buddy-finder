@@ -19,3 +19,4 @@
 ## Salesforce hand-off
 - Address splitting stays in the webhook payload builder and preserves the full address; unrecognised formats must not invent locality fields. Why: both send actions share reliable mappings without changing stored addresses.
 - Leads go through `src/services/salesforce.ts` → `send-prospects-to-salesforce` edge function, which posts each prospect to the Zapier webhook in the `ZAPIER_SALESFORCE_WEBHOOK_URL` secret and sets the sent status server-side; field mapping lives in its `payload.ts`. Why: the webhook link stays private, the caller's RLS decides which prospects can be sent, and already-sent prospects are skipped in one place.
+- Lead Owner comes from `users.salesforce_user_id`, sent as `salesperson_salesforce_id` (blank when missing or malformed); it is changed only by admins through `admin-users`. Why: Salesforce identifies owners by User ID, not name, and a bad owner rejects the Lead.

@@ -1,5 +1,7 @@
 # Current tasks
 
+- [x] Salesforce ID per team member (admin-editable in Users), sent to Zapier as `salesperson_salesforce_id` for Lead Owner; Pratt Stubbs set.
+
 - [x] Send separate street, city, state, and ZIP fields to Zapier for Salesforce, preserving the full address.
 
 - [x] Send to Salesforce: row button and bulk button on Prospect List, sent through Zapier, status becomes "Sent to SF".

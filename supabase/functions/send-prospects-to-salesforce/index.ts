@@ -42,10 +42,10 @@ Deno.serve(async (req) => {
     const prospects = (rows ?? []) as (ProspectRow & { user_id: number })[]
 
     const staffIds = [...new Set([Number(staffId), ...prospects.map((p) => p.user_id)])]
-    const { data: staff } = await caller.from('users').select('id,full_name,email').in('id', staffIds)
+    const { data: staff } = await caller.from('users').select('id,full_name,email,salesforce_user_id').in('id', staffIds)
     const person = (id: number) => {
       const u = (staff ?? []).find((s) => Number(s.id) === Number(id))
-      return { name: u?.full_name ?? null, email: u?.email ?? null }
+      return { name: u?.full_name ?? null, email: u?.email ?? null, salesforceId: u?.salesforce_user_id ?? null }
     }
 
     const result = { sent: 0, skipped: 0, failed: ids.length - prospects.length, sentIds: [] as string[], error: null as string | null }

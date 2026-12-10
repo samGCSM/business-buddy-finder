@@ -49,14 +49,16 @@ export const useUserActions = (users: User[], setUsers: (users: User[]) => void)
 
   const handleUpdateUser = async (id: number, updates: Partial<User>) => {
     try {
-      const { type, supervisor_id, full_name } = updates as any;
+      const { type, supervisor_id, full_name, salesforce_user_id } = updates as any;
       await adminUsers({
         action: "update",
         user_id: id,
         ...(type !== undefined ? { type } : {}),
         ...(supervisor_id !== undefined ? { supervisor_id } : {}),
         ...(full_name !== undefined ? { full_name } : {}),
+        ...(salesforce_user_id !== undefined ? { salesforce_user_id } : {}),
       });
+      setUsers(users.map((u) => (u.id === id ? { ...u, ...updates } : u)));
 
       toast({
         title: "Success",
@@ -66,9 +68,10 @@ export const useUserActions = (users: User[], setUsers: (users: User[]) => void)
       console.error('Error updating user:', error);
       toast({
         title: "Error",
-        description: "Failed to update user",
+        description: error instanceof Error && error.message !== "Request failed" ? error.message : "Failed to update user",
         variant: "destructive",
       });
+      throw error;
     }
   };
 

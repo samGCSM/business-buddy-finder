@@ -15,4 +15,6 @@ export interface User {
   stats?: UserStats;
   supervisor_id?: number;
   full_name?: string;
+  /** Salesforce User ID used as Lead Owner when this person's prospects are sent to Salesforce. */
+  salesforce_user_id?: string | null;
 }

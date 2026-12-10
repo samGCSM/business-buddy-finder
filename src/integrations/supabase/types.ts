@@ -590,6 +590,7 @@ export type Database = {
           lastLogin: string | null
           region: string | null
           role: string | null
+          salesforce_user_id: string | null
           savedSearches: number | null
           supervisor_id: number | null
           territory: string | null
@@ -606,6 +607,7 @@ export type Database = {
           lastLogin?: string | null
           region?: string | null
           role?: string | null
+          salesforce_user_id?: string | null
           savedSearches?: number | null
           supervisor_id?: number | null
           territory?: string | null
@@ -621,6 +623,7 @@ export type Database = {
           lastLogin?: string | null
           region?: string | null
           role?: string | null
+          salesforce_user_id?: string | null
           savedSearches?: number | null
           supervisor_id?: number | null
           territory?: string | null

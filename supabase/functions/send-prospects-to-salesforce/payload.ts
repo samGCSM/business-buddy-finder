@@ -62,6 +62,17 @@ export interface ProspectRow {
 export interface Person {
   name?: string | null
   email?: string | null
+  /** The person's Salesforce User ID, when one is saved on their team member record. */
+  salesforceId?: string | null
+}
+
+/** Salesforce User IDs start with 005 and are 15 or 18 letters and digits. */
+export const SALESFORCE_USER_ID = /^005[A-Za-z0-9]{12}(?:[A-Za-z0-9]{3})?$/
+
+/** Only a well-formed ID is handed on: a malformed owner makes Salesforce reject the whole Lead. */
+const salesforceId = (value?: string | null): string => {
+  const v = clean(value)
+  return SALESFORCE_USER_ID.test(v) ? v : ''
 }
 
 export function buildLeadPayload(p: ProspectRow, sentBy: Person, salesperson: Person, sentAt: string) {
@@ -91,8 +102,11 @@ export function buildLeadPayload(p: ProspectRow, sentBy: Person, salesperson: Pe
     lead_source: 'Business Buddy',
     salesperson_name: clean(salesperson.name),
     salesperson_email: clean(salesperson.email),
+    // Maps to Lead Owner in Salesforce; blank when the salesperson has no ID saved.
+    salesperson_salesforce_id: salesforceId(salesperson.salesforceId),
     sent_by_name: clean(sentBy.name),
     sent_by_email: clean(sentBy.email),
+    sent_by_salesforce_id: salesforceId(sentBy.salesforceId),
     sent_at: sentAt,
   }
 }

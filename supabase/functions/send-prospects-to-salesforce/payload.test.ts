@@ -82,4 +82,23 @@ describe('Salesforce lead hand-off', () => {
     }
     expect(splitAddress('Jacksonville, FL 32202')).toEqual({ street: '', city: 'Jacksonville', state: 'FL', zip: '32202' })
   })
+
+  test("the salesperson's Salesforce ID is sent for Lead Owner", () => {
+    const pratt = { name: 'Pratt Stubbs', email: 'pratt@x.com', salesforceId: '005PH000005No9JYAS' }
+    const lead = buildLeadPayload(prospect, { name: 'Sam Sup' }, pratt, '2026-12-10T00:00:00Z')
+    expect(lead.salesperson_salesforce_id).toBe('005PH000005No9JYAS')
+    expect(lead.salesperson_name).toBe('Pratt Stubbs')
+    expect(lead.sent_by_salesforce_id).toBe('')
+  })
+
+  test('a missing or malformed Salesforce ID is sent blank, never a name or a guess', () => {
+    const owner = (salesforceId?: string | null) =>
+      buildLeadPayload(prospect, {}, { name: 'Pratt Stubbs', salesforceId }, '2026-12-10T00:00:00Z').salesperson_salesforce_id
+    expect(owner(undefined)).toBe('')
+    expect(owner('N/A')).toBe('')
+    expect(owner('Pratt Stubbs')).toBe('')
+    expect(owner('003PH000005No9JYAS')).toBe('') // a Contact ID, not a User
+    expect(owner('005PH000005No9J')).toBe('005PH000005No9J') // 15-character form
+    expect(owner(' 005PH000005No9JYAS ')).toBe('005PH000005No9JYAS')
+  })
 })

@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 type AdminUsersRequest =
   | { action: "create"; email: string; password: string; full_name?: string }
   | { action: "set_password"; user_id: number; password: string }
-  | { action: "update"; user_id: number; type?: string; supervisor_id?: number | null; full_name?: string }
+  | { action: "update"; user_id: number; type?: string; supervisor_id?: number | null; full_name?: string; salesforce_user_id?: string | null }
   | { action: "delete"; user_id: number; reassign_to_id: number | null };
 
 /** Calls the admin-users backend function and throws its message when it refuses. */

@@ -1,0 +1,2 @@
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS salesforce_user_id text;
+COMMENT ON COLUMN public.users.salesforce_user_id IS 'Salesforce User ID (005...) used as Lead Owner when prospects are sent to Salesforce. Changed only through the admin-users function.';

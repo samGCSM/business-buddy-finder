@@ -18,6 +18,13 @@ const Body = z.discriminatedUnion('action', [
     type: z.enum(['admin', 'supervisor', 'user']).optional(),
     supervisor_id: z.number().int().nullable().optional(),
     full_name: z.string().trim().max(120).optional(),
+    // Salesforce User ID (starts with 005, 15 or 18 characters); null clears it.
+    salesforce_user_id: z
+      .string()
+      .trim()
+      .regex(/^005[A-Za-z0-9]{12}(?:[A-Za-z0-9]{3})?$/, 'Enter a Salesforce User ID: 15 or 18 characters starting with 005')
+      .nullable()
+      .optional(),
   }),
   z.object({ action: z.literal('delete'), user_id: z.number().int(), reassign_to_id: z.number().int().nullable() }),
 ])
@@ -56,7 +63,7 @@ Deno.serve(async (req) => {
     if (body.action === 'update' && !isAdmin) {
       // Supervisors may only rename people on their own team.
       const { data: canAccess } = await caller.rpc('can_access_user', { _target: body.user_id })
-      if (!canAccess || body.type !== undefined || body.supervisor_id !== undefined) {
+      if (!canAccess || body.type !== undefined || body.supervisor_id !== undefined || body.salesforce_user_id !== undefined) {
         return json(403, { error: 'Not allowed' })
       }
     } else if (!isAdmin) {
@@ -110,6 +117,7 @@ Deno.serve(async (req) => {
       const patch: Record<string, unknown> = {}
       if (body.full_name !== undefined) patch.full_name = body.full_name
       if (body.type !== undefined) patch.type = body.type
+      if (body.salesforce_user_id !== undefined) patch.salesforce_user_id = body.salesforce_user_id
       if (body.supervisor_id !== undefined) {
         if (body.supervisor_id === body.user_id) return json(400, { error: 'A user cannot supervise themselves' })
         patch.supervisor_id = body.supervisor_id
