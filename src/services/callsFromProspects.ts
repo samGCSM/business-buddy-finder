@@ -27,7 +27,7 @@ export const addProspectsToCalls = async (
 
       // Find or create account
       const { data: existing, error: findErr } = await (supabase.from as any)("accounts")
-        .select("id, active")
+        .select("id, active, prospect_id")
         .eq("customer_number", customerNumber)
         .maybeSingle();
       if (findErr) throw findErr;
@@ -42,6 +42,14 @@ export const addProspectsToCalls = async (
         if (reactivateErr) throw reactivateErr;
       }
 
+      // Link older accounts to their prospect so the Calls Report can show its phone and details
+      if (existing && !existing.prospect_id) {
+        const { error: linkErr } = await (supabase.from as any)("accounts")
+          .update({ prospect_id: p.id })
+          .eq("id", existing.id);
+        if (linkErr) throw linkErr;
+      }
+
       if (!accountId) {
         const { data: created, error: createErr } = await (supabase.from as any)("accounts")
           .insert({
@@ -50,6 +58,7 @@ export const addProspectsToCalls = async (
             territory: p.territory || null,
             assigned_salesperson_id: salespersonId,
             source: "prospect",
+            prospect_id: p.id,
             notes: p.business_address || null,
           })
           .select("id")

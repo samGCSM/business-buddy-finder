@@ -13,6 +13,9 @@
 ## Contact enrichment
 - All lookups go through `src/services/contactEnrichment.ts` → `enrich-prospect-contact` edge function (LeadOcean people search, one person reveal with email and phone, then at most one company-email fallback). Why: one place for the fill-blanks-only rule and the billed-record budget; company main lines never populate owner_phone; `enrich-prospect-email` (Hunter) is kept but unused.
 
+## Calls Report contact details
+- Phone and account details come from the prospect linked by `accounts.prospect_id` (set in `src/services/callsFromProspects.ts`), with display rules in `src/lib/callContact.ts`. Why: accounts hold no contact fields, and matching by customer number is fragile.
+
 ## List scrolling
 - Use `useHorizontalDragScroll` on table scroll containers (shared Table and native lists), with rules in `src/lib/horizontalDrag.ts`; keep touch scrolling native and exclude interactive controls. Why: consistent sideways dragging without breaking list actions.
 

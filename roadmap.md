@@ -1,5 +1,7 @@
 # Current tasks
 
+- [x] Calls Report: Phone column replaces Last Sale, heading reads Area, account name opens a details panel (accounts linked to prospects via `accounts.prospect_id`).
+
 - [x] Keep Users prospect totals accurate through loading, adding, editing, and deletion/reassignment; regression tests and controlled browser checks passed. Real signed-in verification is unavailable here.
 
 - [x] Status label shows "Sent to SF" right after a send, without a page refresh.

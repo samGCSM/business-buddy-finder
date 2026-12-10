@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getWeekStart } from "@/lib/week";
+import type { CallProspect } from "@/lib/callContact";
 
 export interface CallTaskRow {
   id: string;
@@ -21,6 +22,8 @@ export interface CallTaskRow {
     region: string | null;
     territory: string | null;
     source: string | null;
+    notes: string | null;
+    prospect: CallProspect | null;
   } | null;
   last_note?: {
     note: string;
@@ -46,7 +49,8 @@ export const useThisWeekCalls = (userId?: number | null) => {
     const { data, error } = await (supabase.from as any)("call_tasks")
       .select(
         `id, account_id, assigned_salesperson_id, territory, week_start_date, status, priority, rollover_count, due_date, completed_at,
-         account:accounts(id, customer_number, account_name, date_last_sale, region, territory, source)`
+         account:accounts(id, customer_number, account_name, date_last_sale, region, territory, source, notes,
+           prospect:prospects(id, business_name, phone_number, owner_name, owner_phone, email, owner_email, business_address, website, status, priority, rating, review_count, territory, notes))`
       )
       .eq("assigned_salesperson_id", userId)
       .eq("week_start_date", weekStart)

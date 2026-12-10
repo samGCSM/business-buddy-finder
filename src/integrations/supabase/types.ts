@@ -25,6 +25,7 @@ export type Database = {
           id: string
           notes: string | null
           priority: string
+          prospect_id: string | null
           region: string | null
           source: string
           territory: string | null
@@ -41,6 +42,7 @@ export type Database = {
           id?: string
           notes?: string | null
           priority?: string
+          prospect_id?: string | null
           region?: string | null
           source?: string
           territory?: string | null
@@ -56,6 +58,7 @@ export type Database = {
           id?: string
           notes?: string | null
           priority?: string
+          prospect_id?: string | null
           region?: string | null
           source?: string
           territory?: string | null
@@ -74,6 +77,13 @@ export type Database = {
             columns: ["assigned_salesperson_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accounts_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
             referencedColumns: ["id"]
           },
         ]

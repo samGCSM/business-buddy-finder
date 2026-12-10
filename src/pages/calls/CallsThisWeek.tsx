@@ -20,8 +20,9 @@ import { useThisWeekCalls, CallTaskRow } from "@/hooks/useThisWeekCalls";
 import DashboardTiles from "@/components/calls/DashboardTiles";
 import StatusSelect from "@/components/calls/StatusSelect";
 import NotesDrawer from "@/components/calls/NotesDrawer";
+import AccountDetailsDrawer from "@/components/calls/AccountDetailsDrawer";
+import { callPhone, matchesCallSearch, telHref } from "@/lib/callContact";
 import AddToCallListButton from "@/components/calls/AddToCallListButton";
-import { formatDate } from "@/lib/week";
 
 const CallsThisWeek = () => {
   const navigate = useNavigate();
@@ -29,6 +30,7 @@ const CallsThisWeek = () => {
   const { data: counts, refresh: refreshDash } = useCallsDashboard(user?.id);
   const { tasks, refresh } = useThisWeekCalls(user?.id);
   const [noteTask, setNoteTask] = useState<CallTaskRow | null>(null);
+  const [detailsTask, setDetailsTask] = useState<CallTaskRow | null>(null);
   const [removeTask, setRemoveTask] = useState<CallTaskRow | null>(null);
   const [removing, setRemoving] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -40,13 +42,7 @@ const CallsThisWeek = () => {
 
   const filtered = tasks.filter((t) => {
     if (statusFilter !== "all" && t.status !== statusFilter) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      if (
-        !t.account?.account_name.toLowerCase().includes(q) &&
-        !t.account?.customer_number.includes(q)
-      ) return false;
-    }
+    if (!matchesCallSearch(search, t.account)) return false;
     return true;
   });
 
@@ -99,7 +95,7 @@ const CallsThisWeek = () => {
 
         <Card className="p-4">
           <div className="flex flex-wrap gap-3 mb-3">
-            <Input placeholder="Search account or customer #..." value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" />
+            <Input placeholder="Search account, customer # or phone..." value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" />
             <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
               <SelectContent className="z-[100]">
@@ -118,11 +114,11 @@ const CallsThisWeek = () => {
                 <TableRow>
                   <TableHead>Customer #</TableHead>
                   <TableHead>Account</TableHead>
-                  <TableHead>Last Sale</TableHead>
+                  <TableHead>Phone</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Priority</TableHead>
                   <TableHead>Rollover</TableHead>
-                  <TableHead>Territory</TableHead>
+                  <TableHead>Area</TableHead>
                   <TableHead>Notes</TableHead>
                   <TableHead className="w-10" />
                 </TableRow>
@@ -134,8 +130,23 @@ const CallsThisWeek = () => {
                 {filtered.map((t) => (
                   <TableRow key={t.id}>
                     <TableCell className="font-mono text-xs">{t.account?.customer_number}</TableCell>
-                    <TableCell className="font-medium">{t.account?.account_name}</TableCell>
-                    <TableCell>{formatDate(t.account?.date_last_sale)}</TableCell>
+                    <TableCell className="font-medium">
+                      <button
+                        type="button"
+                        className="text-left underline underline-offset-2 decoration-muted-foreground/50 hover:decoration-foreground"
+                        title="View account details"
+                        onClick={() => setDetailsTask(t)}
+                      >
+                        {t.account?.account_name}
+                      </button>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {callPhone(t.account?.prospect) ? (
+                        <a className="underline underline-offset-2 decoration-muted-foreground/50 hover:decoration-foreground" href={telHref(callPhone(t.account?.prospect))}>
+                          {callPhone(t.account?.prospect)}
+                        </a>
+                      ) : "—"}
+                    </TableCell>
                     <TableCell><StatusSelect taskId={t.id} value={t.status} onChange={refreshAll} /></TableCell>
                     <TableCell><Badge variant={t.priority === "urgent" ? "destructive" : "secondary"}>{t.priority}</Badge></TableCell>
                     <TableCell>{t.rollover_count > 0 ? <Badge variant="outline">×{t.rollover_count}</Badge> : "—"}</TableCell>
@@ -182,6 +193,8 @@ const CallsThisWeek = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AccountDetailsDrawer task={detailsTask} onOpenChange={(v) => !v && setDetailsTask(null)} />
 
       {user && (
         <NotesDrawer
