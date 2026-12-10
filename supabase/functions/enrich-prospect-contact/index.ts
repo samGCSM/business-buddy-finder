@@ -1,9 +1,12 @@
-// Finds a business's owner or best direct contact (name, email, mobile) through LeadOcean.
+// Finds a business's owner or best direct contact (name, email, mobile) through LeadOcean,
+// then falls back to the business's own website (free), then a small AI read of that page.
 // Signed-in staff only: every lookup spends LeadOcean records.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { z } from 'npm:zod@3'
-import { enrichSelectedPerson } from './enrichment.ts'
+import { enrichSelectedPerson, withWebsiteEmail } from './enrichment.ts'
+import { createPageFetcher, scanWebsite } from './websiteScanner.ts'
+import { askAiForEmail } from './ai.ts'
 
 const API = 'https://api.leadocean.io'
 // LeadOcean labels levels loosely ("Owner", "C-Team", "c_suite"), so rank by pattern.
@@ -14,6 +17,10 @@ const Body = z
   .object({
     domain: z.string().trim().toLowerCase().max(253).regex(/^[a-z0-9.-]+\.[a-z]{2,}$/).optional(),
     companyName: z.string().trim().min(2).max(200).optional(),
+    // Owner already on the prospect: used to recognise their address on the website.
+    ownerName: z.string().trim().max(200).optional(),
+    // The owner and their cell are already known, so only an email is wanted: no person lookup is billed.
+    skipPerson: z.boolean().optional(),
   })
   .refine((b) => b.domain || b.companyName, { message: 'domain or companyName is required' })
 
@@ -34,6 +41,29 @@ async function leadOcean(path: string, params: Record<string, string>, key: stri
     throw new LeadOceanError(res.status, payload?.error?.message || `LeadOcean request failed (${res.status})`)
   }
   return payload
+}
+
+const fetchPage = createPageFetcher({
+  fetch: (url, init) => fetch(url, init),
+  resolve: async (host) => {
+    const lookups = await Promise.allSettled([Deno.resolveDns(host, 'A'), Deno.resolveDns(host, 'AAAA')])
+    const addresses = lookups.flatMap((l) => (l.status === 'fulfilled' ? l.value : []))
+    if (addresses.length === 0) {
+      const reason = lookups.map((l) => (l.status === 'rejected' ? (l.reason?.name ?? 'error') : 'empty')).join(',')
+      console.warn('Website not scanned: address check failed', host, reason)
+    }
+    return addresses
+  },
+})
+
+async function askAi(snippet: string): Promise<string | null> {
+  try {
+    return await askAiForEmail(snippet)
+  } catch (error) {
+    // The AI read is a bonus: a failure must not lose what LeadOcean already found.
+    console.error('AI email read failed', error instanceof Error ? `${error.name}: ${error.message}` : error)
+    return null
+  }
 }
 
 // deno-lint-ignore no-explicit-any
@@ -97,14 +127,20 @@ Deno.serve(async (req) => {
 
     const parsed = Body.safeParse(await req.json().catch(() => null))
     if (!parsed.success) return json(400, { error: 'Invalid request', fields: parsed.error.flatten() })
-    const { domain, companyName } = parsed.data
+    const { domain, companyName, ownerName, skipPerson } = parsed.data
 
     const key = Deno.env.get('LEADOCEAN_API_KEY')
     if (!key) return json(500, { error: 'LeadOcean is not set up yet' })
 
     const normalizedDomain = domain?.replace(/^www\./, '')
-    const row = await findPerson(normalizedDomain, companyName, key)
-    const result = await enrichSelectedPerson(row, normalizedDomain, (path, params) => leadOcean(path, params, key))
+    // Without a website there is nothing free to fall back on, so the person lookup still runs.
+    const row = skipPerson && normalizedDomain ? null : await findPerson(normalizedDomain, companyName, key)
+    const found = await enrichSelectedPerson(row, normalizedDomain, (path, params) => leadOcean(path, params, key))
+    const scan = normalizedDomain
+      ? (owner: string | null) => scanWebsite(normalizedDomain, { fetchPage, ownerName: owner, askAi })
+      : null
+    const result = await withWebsiteEmail(found, scan, ownerName)
+    console.log('enrich-prospect-contact', JSON.stringify({ emailSource: result.emailSource ?? 'none', person: Boolean(row) }))
     return json(200, result)
   } catch (error) {
     if (error instanceof LeadOceanError) {

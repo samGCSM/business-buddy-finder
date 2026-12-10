@@ -1,5 +1,7 @@
 # Current tasks
 
+- [x] Enrichment waterfall: LeadOcean, then free website email scan, then small AI read; tested on 24 real prospect sites (13 emails found free).
+
 - [x] Prospect List: default 50 rows, 25/50/100/All dropdown, page controls, global filtering/sorting and cross-page selection; load past 1,000 rows.
 
 - [x] Calls Report: Phone column replaces Last Sale, heading reads Area, account name opens a details panel (accounts linked to prospects via `accounts.prospect_id`).

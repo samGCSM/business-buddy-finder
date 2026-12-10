@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildContactUpdate, extractDomain, needsContactLookup } from "./contactEnrichment";
+import { buildContactUpdate, extractDomain, lookupOptions, needsContactLookup } from "./contactEnrichment";
 
 const blank = { email: null, owner_name: null, owner_email: null, owner_phone: null };
 const found = { found: true, ownerName: "Pat Lee", ownerEmail: "pat@acme.com", ownerPhone: "+14045550100", email: "pat@acme.com" };
@@ -30,5 +30,13 @@ describe("contact enrichment", () => {
   test("a prospect with an email and a named contact is skipped", () => {
     expect(needsContactLookup({ ...blank, email: "a@b.com", owner_name: "Sam", website: "b.com", business_name: "B" })).toBe(false);
     expect(needsContactLookup({ ...blank, email: "a@b.com", website: "N/A", business_name: "B" })).toBe(true);
+  });
+});
+
+describe("lookup options", () => {
+  test("skips the paid person lookup only when the owner and their cell are already on file", () => {
+    expect(lookupOptions({ owner_name: "Pat Lee", owner_phone: "555-1212" })).toEqual({ ownerName: "Pat Lee", skipPerson: true });
+    expect(lookupOptions({ owner_name: "Pat Lee", owner_phone: "N/A" })).toEqual({ ownerName: "Pat Lee", skipPerson: false });
+    expect(lookupOptions({ owner_name: "n/a", owner_phone: "555-1212" })).toEqual({ ownerName: undefined, skipPerson: false });
   });
 });

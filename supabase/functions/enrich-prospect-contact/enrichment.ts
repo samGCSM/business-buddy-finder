@@ -33,7 +33,33 @@ export function extract(person: Row, domain?: string) {
 }
 
 
-const emptyContact = () => ({ found: false, ownerName: null, ownerEmail: null, ownerPhone: null, email: null, title: null, company: null });
+type Contact = ReturnType<typeof extract> & { emailSource?: 'leadocean' | 'website' | 'ai' };
+type SiteEmail = { email: string; source: 'website' | 'ai'; ownerMatch: boolean };
+
+const emptyContact = (): Contact => ({ found: false, ownerName: null, ownerEmail: null, ownerPhone: null, email: null, title: null, company: null });
+
+/**
+ * Waterfall step after LeadOcean: the website is only read when LeadOcean produced no email at all.
+ * `knownOwner` is a name already on the prospect, used to spot the owner's own address.
+ */
+export async function withWebsiteEmail(
+  result: Contact,
+  scan: ((ownerName: string | null) => Promise<SiteEmail | null>) | null,
+  knownOwner?: string | null,
+): Promise<Contact> {
+  if (result.email || result.ownerEmail) return { ...result, emailSource: 'leadocean' };
+  if (!scan) return result;
+  const site = await scan(result.ownerName ?? knownOwner ?? null).catch(() => null);
+  if (!site) return result;
+  return {
+    ...result,
+    found: true,
+    email: site.email,
+    // A shared inbox is not the owner's email; an address carrying their name is.
+    ownerEmail: site.ownerMatch ? site.email : result.ownerEmail,
+    emailSource: site.source,
+  };
+}
 
 /** One person reveal, then at most one company lookup for a missing business email. */
 export async function enrichSelectedPerson(row: Row | null, domain: string | undefined, request: Request) {
@@ -45,7 +71,7 @@ export async function enrichSelectedPerson(row: Row | null, domain: string | und
     });
     person = response?.data;
   }
-  const result = person ? extract(person, domain) : emptyContact();
+  const result: Contact = person ? extract(person, domain) : emptyContact();
   // Name-only people searches can supply the matched employer's domain.
   const employerDomain = str(person?.contact_data?.contact_current_experiences?.[0]?.company_domain) ??
     str(row?.contact_data?.contact_current_experiences?.[0]?.company_domain);

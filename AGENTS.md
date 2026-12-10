@@ -11,7 +11,9 @@
 - Tests: Bun's built-in runner (`bun test`), importing from `bun:test`; no Vitest/jsdom packages. Why: Vitest versions compatible with Vite 5 carry a critical advisory. Test files are excluded from `tsconfig.app.json`.
 
 ## Contact enrichment
-- All lookups go through `src/services/contactEnrichment.ts` → `enrich-prospect-contact` edge function (LeadOcean people search, one person reveal with email and phone, then at most one company-email fallback). Why: one place for the fill-blanks-only rule and the billed-record budget; company main lines never populate owner_phone; `enrich-prospect-email` (Hunter) is kept but unused.
+- All lookups go through `src/services/contactEnrichment.ts` → `enrich-prospect-contact` edge function, a waterfall that stops at the first email: LeadOcean (`enrichment.ts`), then the free site scan (`websiteScanner.ts`), then the AI read (`ai.ts`). Why: one place for the fill-blanks-only rule and cost order; company main lines never populate owner_phone; `enrich-prospect-email` (Hunter) is kept but unused.
+- Server-side page fetches go through `createPageFetcher` only. Why: every hop is checked for public http(s) hosts, with size and time caps.
+- AI calls use the Lovable AI Gateway SDK with a non-OpenAI model, receive public page text only, and their answer must pass `acceptAiEmail`. Why: privacy rule, and model output is untrusted.
 
 ## Calls Report contact details
 - Phone and account details come from the prospect linked by `accounts.prospect_id` (set in `src/services/callsFromProspects.ts`), with display rules in `src/lib/callContact.ts`. Why: accounts hold no contact fields, and matching by customer number is fragile.

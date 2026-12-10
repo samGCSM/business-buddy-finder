@@ -8,6 +8,8 @@ export interface ContactLookupResult {
   ownerPhone?: string | null;
   email?: string | null;
   title?: string | null;
+  /** Where the email came from: LeadOcean, the business's website, or the AI read of that website. */
+  emailSource?: "leadocean" | "website" | "ai";
 }
 
 type ContactFields = Pick<Prospect, "email" | "owner_name" | "owner_email" | "owner_phone">;
@@ -45,11 +47,21 @@ export const buildContactUpdate = (prospect: ContactFields, result: ContactLooku
   return update;
 };
 
-export const lookupContact = async (website?: string | null, companyName?: string | null): Promise<ContactLookupResult> => {
+/** With the owner and their cell already on file only an email is missing, so no paid person lookup is needed. */
+export const lookupOptions = (p: Pick<Prospect, "owner_name" | "owner_phone">) => ({
+  ownerName: isMissing(p.owner_name) ? undefined : p.owner_name!.trim(),
+  skipPerson: !isMissing(p.owner_name) && !isMissing(p.owner_phone),
+});
+
+export const lookupContact = async (
+  website?: string | null,
+  companyName?: string | null,
+  options: { ownerName?: string; skipPerson?: boolean } = {},
+): Promise<ContactLookupResult> => {
   const domain = extractDomain(website);
   const name = isMissing(companyName) ? undefined : companyName!.trim();
   const { data, error } = await supabase.functions.invoke("enrich-prospect-contact", {
-    body: { domain, companyName: name },
+    body: { domain, companyName: name, ...options },
   });
   if (error) {
     let message = error.message;
@@ -64,7 +76,7 @@ export const lookupContact = async (website?: string | null, companyName?: strin
 
 /** Looks a prospect up and saves whatever blanks it can fill. Returns the saved fields. */
 export const enrichProspectContact = async (prospect: ContactFields & LookupSource & { id: string }) => {
-  const result = await lookupContact(prospect.website, prospect.business_name);
+  const result = await lookupContact(prospect.website, prospect.business_name, lookupOptions(prospect));
   if (!result?.found) return {};
   const update = buildContactUpdate(prospect, result);
   if (Object.keys(update).length === 0) return {};

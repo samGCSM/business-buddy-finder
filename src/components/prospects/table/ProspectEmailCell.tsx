@@ -42,7 +42,7 @@ const ProspectEmailCell = ({ prospect, onUpdate }: ProspectEmailCellProps) => {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>Find email and owner contact with LeadOcean</p>
+                <p>Find email and owner contact (LeadOcean, then their website)</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>

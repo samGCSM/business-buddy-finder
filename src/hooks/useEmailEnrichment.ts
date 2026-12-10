@@ -31,7 +31,7 @@ export const useEmailEnrichment = () => {
         toast({ title: "Contact details found", description: `Saved ${fields.map((f) => LABELS[f] ?? f).join(", ")}` });
         return true;
       }
-      toast({ title: "Nothing found", description: "LeadOcean has no new contact details for this business" });
+      toast({ title: "Nothing found", description: "No new contact details were found from LeadOcean or the business's website" });
       return false;
     } catch (error) {
       console.error('Contact enrichment error:', error);
