@@ -30,9 +30,12 @@ export function splitAddress(address?: string | null) {
   if (parts.length < 2 || parts.some((part) => !part)) return fallback
   const region = parts[parts.length - 1].match(/^([A-Za-z]{2})(?:\s+(\d{5}(?:-\d{4})?))?$/)
   if (!region || !US_STATE_CODES.has(region[1].toUpperCase())) return fallback
+  const city = parts[parts.length - 2]
+  // A missing city may leave a street or suite here; do not turn it into locality data.
+  if (/^\d|^(?:suite|ste|unit|apt|apartment|building|bldg|floor|fl|#|p\.?\s*o\.?\s+box)\b|\b(?:street|st|road|rd|avenue|ave|boulevard|blvd|lane|ln|drive|dr|court|ct|highway|hwy|parkway|pkwy|place|pl|way)\.?$/i.test(city)) return fallback
   return {
     street: parts.slice(0, -2).join(', '),
-    city: parts[parts.length - 2],
+    city,
     state: region[1].toUpperCase(),
     zip: region[2] ?? '',
   }

@@ -75,4 +75,11 @@ describe('Salesforce lead hand-off', () => {
       expect(splitAddress(address)).toEqual({ street: '', city: '', state: '', zip: '' })
     }
   })
+
+  test('does not mistake a street or suite for a missing city', () => {
+    for (const street of ['123 Main St, FL 32202', '123 Main St, Suite 4, FL 32202', 'Main Street, FL 32202']) {
+      expect(splitAddress(street)).toEqual({ street, city: '', state: '', zip: '' })
+    }
+    expect(splitAddress('Jacksonville, FL 32202')).toEqual({ street: '', city: 'Jacksonville', state: 'FL', zip: '32202' })
+  })
 })
