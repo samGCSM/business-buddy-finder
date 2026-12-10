@@ -26,3 +26,8 @@
 - Address splitting stays in the webhook payload builder and preserves the full address; unrecognised formats must not invent locality fields. Why: both send actions share reliable mappings without changing stored addresses.
 - Leads go through `src/services/salesforce.ts` → `send-prospects-to-salesforce` edge function, which posts each prospect to the Zapier webhook in the `ZAPIER_SALESFORCE_WEBHOOK_URL` secret and sets the sent status server-side; field mapping lives in its `payload.ts`. Why: the webhook link stays private, the caller's RLS decides which prospects can be sent, and already-sent prospects are skipped in one place.
 - Lead Owner comes from `users.salesforce_user_id`, sent as `salesperson_salesforce_id` (blank when missing or malformed); it is changed only by admins through `admin-users`. Why: Salesforce identifies owners by User ID, not name, and a bad owner rejects the Lead.
+
+## Prospect List pagination
+- Filter and sort the entire loaded list before paginating; bulk selection spans pages but the header checkbox only toggles visible rows. Why: paging must not narrow search, export or bulk actions.
+- Load prospects with stable ordered batches via `loadAllPages` and discard older in-flight loads. Why: avoid the 1,000-row cap and cross-user stale results.
+- Notes buttons share one notification subscription per app user and release it on unmount; callbacks read current open state. Why: paging must not leak channels or attach callbacks to an already-subscribed channel.

@@ -1,5 +1,8 @@
 import { Table, TableBody } from "@/components/ui/table";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
+import { paginate, readPageSize, togglePageSelection, type PageSize } from "@/lib/pagination";
+import ProspectPagination from "./ProspectPagination";
 import EditProspectForm from "./EditProspectForm";
 import ProspectTableHeader from "./ProspectTableHeader";
 import ProspectTableRow from "./ProspectTableRow";
@@ -17,6 +20,7 @@ import {
 interface ProspectsTableProps {
   prospects: Prospect[];
   onUpdate: () => void;
+  resetKey?: string;
   onSentToSalesforce?: (sentIds: string[]) => void;
   onSelectionChange?: (selectedIds: Set<string>) => void;
 }
@@ -26,17 +30,32 @@ type SortConfig = {
   direction: 'asc' | 'desc';
 } | null;
 
-const ProspectsTable = ({ prospects, onUpdate, onSentToSalesforce, onSelectionChange }: ProspectsTableProps) => {
+const ProspectsTable = ({ prospects, onUpdate, onSentToSalesforce, onSelectionChange, resetKey }: ProspectsTableProps) => {
   const [editingProspect, setEditingProspect] = useState<Prospect | null>(null);
   const [sortConfig, setSortConfig] = useState<SortConfig>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [salesforceProspect, setSalesforceProspect] = useState<Prospect | null>(null);
 
-  // Clear selection when prospects change
+  const [params, setParams] = useSearchParams();
+  const [pageSize, setPageSize] = useState<PageSize>(() => {
+    try { return readPageSize(localStorage.getItem("prospect-page-size")); } catch { return 50; }
+  });
+  const requestedPage = Number(params.get("page") || 1);
+  const changePage = useCallback((page: number) => {
+    setParams(prev => { const next = new URLSearchParams(prev); next.set("page", String(page)); return next; }, { replace: true });
+  }, [setParams]);
+
+  const previousResetKey = useRef(resetKey);
+
   useEffect(() => {
-    setSelectedIds(new Set());
-    onSelectionChange?.(new Set());
-  }, [prospects.length]);
+    const valid = new Set(prospects.map(p => p.id));
+    setSelectedIds(prev => {
+      const next = new Set([...prev].filter(id => valid.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [prospects]);
+
+  useEffect(() => { onSelectionChange?.(selectedIds); }, [selectedIds, onSelectionChange]);
 
   const updateSelection = useCallback((newSet: Set<string>) => {
     setSelectedIds(newSet);
@@ -48,21 +67,12 @@ const ProspectsTable = ({ prospects, onUpdate, onSentToSalesforce, onSelectionCh
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
-      onSelectionChange?.(next);
       return next;
     });
   }, [onSelectionChange]);
 
-  const handleToggleAll = useCallback(() => {
-    const allIds = sortedProspects.map(p => p.id);
-    if (selectedIds.size === allIds.length) {
-      updateSelection(new Set());
-    } else {
-      updateSelection(new Set(allIds));
-    }
-  }, [selectedIds, updateSelection]);
-
   const handleSort = (key: keyof Prospect) => {
+    changePage(1);
     setSortConfig(current => {
       if (current?.key === key) {
         return { key, direction: current.direction === 'asc' ? 'desc' : 'asc' };
@@ -71,7 +81,7 @@ const ProspectsTable = ({ prospects, onUpdate, onSentToSalesforce, onSelectionCh
     });
   };
 
-  const sortedProspects = [...prospects].sort((a, b) => {
+  const sortedProspects = useMemo(() => [...prospects].sort((a, b) => {
     if (!sortConfig) return 0;
     const { key, direction } = sortConfig;
     let aValue = a[key];
@@ -89,9 +99,38 @@ const ProspectsTable = ({ prospects, onUpdate, onSentToSalesforce, onSelectionCh
     if (aValue < bValue) return direction === 'asc' ? -1 : 1;
     if (aValue > bValue) return direction === 'asc' ? 1 : -1;
     return 0;
-  });
+  }), [prospects, sortConfig]);
 
-  const handleDelete = async (id: string) => {
+  const pagination = paginate(sortedProspects, requestedPage, pageSize);
+  useEffect(() => {
+    if (previousResetKey.current !== resetKey) {
+      previousResetKey.current = resetKey;
+      setSelectedIds(new Set());
+      changePage(1);
+    } else if (requestedPage !== pagination.page) {
+      changePage(pagination.page);
+    }
+  }, [resetKey, requestedPage, pagination.page, changePage]);
+  // All remains available, but append small batches so the controls stay usable.
+  const [allVisibleCount, setAllVisibleCount] = useState(50);
+  useEffect(() => {
+    if (pageSize !== "all") { setAllVisibleCount(50); return; }
+    if (allVisibleCount >= sortedProspects.length) return;
+    const frame = requestAnimationFrame(() => setAllVisibleCount(n => Math.min(n + 50, sortedProspects.length)));
+    return () => cancelAnimationFrame(frame);
+  }, [pageSize, allVisibleCount, sortedProspects.length]);
+  const visibleRows = pageSize === "all" ? pagination.rows.slice(0, allVisibleCount) : pagination.rows;
+  const handleToggleAll = () => updateSelection(togglePageSelection(selectedIds, pagination.rows.map(p => p.id)));
+  const changeSize = (size: PageSize) => {
+    setPageSize(size);
+    try { localStorage.setItem("prospect-page-size", String(size)); } catch { /* display preference only */ }
+    changePage(1);
+  };
+  const pageControls = (position: "top" | "bottom") => (
+    <ProspectPagination {...pagination} size={pageSize} position={position} onPageChange={changePage} onSizeChange={changeSize} />
+  );
+
+  const handleDelete = useCallback(async (id: string) => {
     try {
       const { error } = await supabase.from('prospects').delete().eq('id', id);
       if (error) throw error;
@@ -101,9 +140,9 @@ const ProspectsTable = ({ prospects, onUpdate, onSentToSalesforce, onSelectionCh
       console.error('Error deleting prospect:', error);
       toast({ title: "Error", description: "Failed to delete prospect", variant: "destructive" });
     }
-  };
+  }, [onUpdate]);
 
-  const handleAddToCalls = async (prospect: Prospect) => {
+  const handleAddToCalls = useCallback(async (prospect: Prospect) => {
     const user = await getCurrentUser();
     if (!user?.id) {
       toast({ title: "Error", description: "Please log in", variant: "destructive" });
@@ -117,7 +156,7 @@ const ProspectsTable = ({ prospects, onUpdate, onSentToSalesforce, onSelectionCh
     } else {
       toast({ title: "Error", description: "Failed to add to Calls Report", variant: "destructive" });
     }
-  };
+  }, []);
 
   const confirmSendToSalesforce = async () => {
     const prospect = salesforceProspect;
@@ -136,8 +175,8 @@ const ProspectsTable = ({ prospects, onUpdate, onSentToSalesforce, onSelectionCh
     }
   };
 
-  const allSelected = sortedProspects.length > 0 && selectedIds.size === sortedProspects.length;
-  const someSelected = selectedIds.size > 0 && !allSelected;
+  const allSelected = pagination.rows.length > 0 && pagination.rows.every(p => selectedIds.has(p.id));
+  const someSelected = pagination.rows.some(p => selectedIds.has(p.id)) && !allSelected;
 
   return (
     <div className="bg-white rounded-lg shadow overflow-hidden">
@@ -162,6 +201,10 @@ const ProspectsTable = ({ prospects, onUpdate, onSentToSalesforce, onSelectionCh
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {pageControls("top")}
+      {pageSize === "all" && allVisibleCount < sortedProspects.length && (
+        <p role="status" className="px-3 pb-2 text-xs text-muted-foreground">Displaying all prospects… {Math.min(allVisibleCount, sortedProspects.length)} of {sortedProspects.length}</p>
+      )}
       <div className="overflow-x-auto">
         <Table className="min-w-[1200px]">
           <ProspectTableHeader
@@ -172,7 +215,7 @@ const ProspectsTable = ({ prospects, onUpdate, onSentToSalesforce, onSelectionCh
             onToggleAll={handleToggleAll}
           />
           <TableBody>
-            {sortedProspects.map((prospect) => (
+            {visibleRows.map((prospect) => (
               <ProspectTableRow
                 key={prospect.id}
                 prospect={prospect}
@@ -188,6 +231,7 @@ const ProspectsTable = ({ prospects, onUpdate, onSentToSalesforce, onSelectionCh
           </TableBody>
         </Table>
       </div>
+      {pageControls("bottom")}
     </div>
   );
 };

@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import ProspectsTable from "./ProspectsTable";
 import AddProspectForm from "./AddProspectForm";
 import ProspectHeader from "./ProspectHeader";
@@ -16,6 +16,7 @@ interface ProspectContentProps {
   currentUser: User | null;
   onUserSelect?: (userId: number) => void;
   supervisedUsers?: User[];
+  selectionScope?: number | null;
 }
 
 const ProspectContent = ({ 
@@ -27,6 +28,7 @@ const ProspectContent = ({
   userRole,
   currentUser,
   onUserSelect,
+  selectionScope,
   supervisedUsers = []
 }: ProspectContentProps) => {
   const [isAddFormVisible, setIsAddFormVisible] = useState(showAddForm);
@@ -46,7 +48,7 @@ const ProspectContent = ({
     ? prospects
     : prospects.filter(p => p.territory === selectedTerritory);
 
-  const filteredProspects = searchQuery.trim()
+  const filteredProspects = useMemo(() => searchQuery.trim()
     ? territoryFiltered.filter(p => {
         const q = searchQuery.toLowerCase();
         return (
@@ -57,7 +59,7 @@ const ProspectContent = ({
           p.business_address?.toLowerCase().includes(q)
         );
       })
-    : territoryFiltered;
+    : territoryFiltered, [prospects, searchQuery, selectedTerritory]);
 
   // Get selected prospects for header actions
   const selectedProspects = filteredProspects.filter(p => selectedIds.has(p.id));
@@ -103,6 +105,7 @@ const ProspectContent = ({
         onUpdate={onProspectAdded}
         onSentToSalesforce={onSentToSalesforce}
         onSelectionChange={setSelectedIds}
+        resetKey={`${selectionScope}|${selectedTerritory}|${searchQuery}`}
       />
     </div>
   );

@@ -1,5 +1,7 @@
 # Current tasks
 
+- [x] Prospect List: default 50 rows, 25/50/100/All dropdown, page controls, global filtering/sorting and cross-page selection; load past 1,000 rows.
+
 - [x] Calls Report: Phone column replaces Last Sale, heading reads Area, account name opens a details panel (accounts linked to prospects via `accounts.prospect_id`).
 
 - [x] Keep Users prospect totals accurate through loading, adding, editing, and deletion/reassignment; regression tests and controlled browser checks passed. Real signed-in verification is unavailable here.

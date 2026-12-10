@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -25,21 +25,24 @@ const ProspectNotes = ({ prospectId, existingNotes, onNotesUpdated }: ProspectNo
   const [replyingTo, setReplyingTo] = useState<ActivityLogItemData | null>(null);
   const { handleFileUpload, addNote, isUploading, getActivityLog } = useActivityLog(prospectId, onNotesUpdated);
 
+  const onNotification = useRef(() => {});
+  onNotification.current = () => {
+    setHasNewNotification(true);
+    if (isOpen) void refreshActivityLog();
+  };
+
   useEffect(() => {
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
     const initializeNotifications = async () => {
       const currentUser = await getCurrentUser();
-      if (currentUser) {
-        const cleanup = setupNotificationListener(currentUser.id, () => {
-          setHasNewNotification(true);
-          if (isOpen) {
-            refreshActivityLog();
-          }
-        });
-        return cleanup;
+      if (currentUser && !cancelled) {
+        cleanup = setupNotificationListener(currentUser.id, () => onNotification.current());
       }
     };
 
-    initializeNotifications();
+    void initializeNotifications();
+    return () => { cancelled = true; cleanup?.(); };
   }, [prospectId]);
 
   useEffect(() => {

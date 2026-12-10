@@ -232,25 +232,33 @@ export const useActivityLog = (prospectId: string, onUpdate: () => void) => {
   return { handleFileUpload, addNote, isUploading, getActivityLog };
 };
 
-export const setupNotificationListener = (userId: number, onNewNotification: () => void) => {
-  const channel = supabase
-    .channel(`user_notifications:${userId}`)
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'notifications',
-        filter: `target_user_id=eq.${userId}`,
-      },
-      (payload) => {
-        console.log('Received notification:', payload);
-        onNewNotification();
-      }
-    )
-    .subscribe();
+// All visible notes buttons share one subscription per signed-in app user.
+const notificationListeners = new Map<number, {
+  listeners: Set<() => void>;
+  channel: ReturnType<typeof supabase.channel>;
+}>();
 
+export const setupNotificationListener = (userId: number, onNewNotification: () => void) => {
+  let entry = notificationListeners.get(userId);
+  if (!entry) {
+    const listeners = new Set<() => void>();
+    const channel = supabase.channel(`prospect-notifications-${userId}-${crypto.randomUUID()}`);
+    entry = { listeners, channel };
+    notificationListeners.set(userId, entry);
+    for (const event of ['INSERT', 'UPDATE'] as const) {
+      channel.on('postgres_changes', {
+        event, schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}`,
+      }, () => { for (const listener of listeners) listener(); });
+    }
+    channel.subscribe();
+  }
+  const current = entry;
+  current.listeners.add(onNewNotification);
   return () => {
-    supabase.removeChannel(channel);
+    current.listeners.delete(onNewNotification);
+    if (current.listeners.size === 0 && notificationListeners.get(userId) === current) {
+      notificationListeners.delete(userId);
+      void supabase.removeChannel(current.channel);
+    }
   };
 };

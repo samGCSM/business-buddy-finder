@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,10 +7,12 @@ import Header from "@/components/layout/Header";
 import ProspectContent from "@/components/prospects/ProspectContent";
 import { getCurrentUser } from "@/services/userService";
 import type { User } from "@/types/user";
+import { loadAllPages } from "@/lib/pagination";
 import { markSentToSalesforce } from "@/services/salesforce";
 
 const Prospects = () => {
   const navigate = useNavigate();
+  const fetchGeneration = useRef(0);
   const session = useSession();
   const [prospects, setProspects] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -59,28 +61,24 @@ const Prospects = () => {
   }, [navigate]);
 
   const fetchProspects = async (currentUser: any, userId: number) => {
+    const generation = ++fetchGeneration.current;
     try {
-      console.log('Fetching prospects for user:', userId);
-      let query = supabase
-        .from('prospects')
-        .select('*, users!prospects_user_id_fkey (id, email, supervisor_id)');
-
-      if (currentUser.type === 'user') {
-        query = query.eq('user_id', currentUser.id);
-      } else {
-        query = query.eq('user_id', userId);
-      }
-
-      const { data, error } = await query.order('created_at', { ascending: false });
-
-      if (error) {
-        console.error('Error fetching prospects:', error);
-        throw error;
-      }
-
-      console.log('Fetched prospects:', data);
+      const data = await loadAllPages(async (from, to) => {
+        const ownerId = currentUser.type === 'user' ? currentUser.id : userId;
+        const { data, error } = await supabase
+          .from('prospects')
+          .select('*, users!prospects_user_id_fkey (id, email, supervisor_id)')
+          .eq('user_id', ownerId)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to);
+        if (error) throw error;
+        return data || [];
+      });
+      if (generation !== fetchGeneration.current) return;
       setProspects(data || []);
     } catch (error) {
+      if (generation !== fetchGeneration.current) return;
       console.error('Error fetching prospects:', error);
       toast({
         title: "Error",
@@ -88,7 +86,7 @@ const Prospects = () => {
         variant: "destructive",
       });
     } finally {
-      setIsLoading(false);
+      if (generation === fetchGeneration.current) setIsLoading(false);
     }
   };
 
@@ -141,6 +139,7 @@ const Prospects = () => {
           currentUser={currentUser}
           onUserSelect={handleUserSelect}
           supervisedUsers={supervisedUsers}
+          selectionScope={selectedUserId}
         />
       </div>
     </div>

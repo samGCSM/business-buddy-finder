@@ -2,7 +2,7 @@
 import { TableRow, TableCell } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Prospect } from "@/types/prospects";
-import { useState, useEffect } from "react";
+import { useState, useEffect, memo } from "react";
 import { useTerritories } from "@/hooks/useTerritories";
 import { getCurrentUser } from "@/services/userService";
 
@@ -114,4 +114,4 @@ const ProspectTableRow = ({ prospect, onEdit, onDelete, onUpdate, isSelected, on
   );
 };
 
-export default ProspectTableRow;
+export default memo(ProspectTableRow);

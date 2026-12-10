@@ -151,7 +151,7 @@ const ProspectHeader = ({
           />
         )}
         <Select value={selectedTerritory} onValueChange={(v) => onTerritoryChange?.(v)}>
-          <SelectTrigger className="w-full sm:w-[200px]">
+          <SelectTrigger aria-label="Filter by Area" className="w-full sm:w-[200px]">
             <SelectValue placeholder="Filter by Area" />
           </SelectTrigger>
           <SelectContent>
