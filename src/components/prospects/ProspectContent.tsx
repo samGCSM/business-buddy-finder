@@ -11,6 +11,7 @@ interface ProspectContentProps {
   showAddForm: boolean;
   onAddFormClose: () => void;
   onProspectAdded: () => void;
+  onSentToSalesforce?: (sentIds: string[]) => void;
   userRole: 'admin' | 'supervisor' | 'user' | null;
   currentUser: User | null;
   onUserSelect?: (userId: number) => void;
@@ -22,6 +23,7 @@ const ProspectContent = ({
   showAddForm, 
   onAddFormClose, 
   onProspectAdded,
+  onSentToSalesforce,
   userRole,
   currentUser,
   onUserSelect,
@@ -68,6 +70,7 @@ const ProspectContent = ({
       <ProspectHeader 
         onAddClick={handleAddClick}
         onBulkUploadSuccess={onProspectAdded}
+        onSentToSalesforce={onSentToSalesforce}
         prospects={filteredProspects}
         selectedProspects={selectedProspects}
         showAddButton={canAddProspects}
@@ -98,6 +101,7 @@ const ProspectContent = ({
       <ProspectsTable 
         prospects={filteredProspects}
         onUpdate={onProspectAdded}
+        onSentToSalesforce={onSentToSalesforce}
         onSelectionChange={setSelectedIds}
       />
     </div>

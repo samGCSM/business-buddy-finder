@@ -7,6 +7,7 @@ import Header from "@/components/layout/Header";
 import ProspectContent from "@/components/prospects/ProspectContent";
 import { getCurrentUser } from "@/services/userService";
 import type { User } from "@/types/user";
+import { markSentToSalesforce } from "@/services/salesforce";
 
 const Prospects = () => {
   const navigate = useNavigate();
@@ -91,6 +92,12 @@ const Prospects = () => {
     }
   };
 
+  // Show "Sent to SF" at once, then reload to confirm what was saved.
+  const handleSentToSalesforce = (sentIds: string[]) => {
+    setProspects((current) => markSentToSalesforce(current, sentIds));
+    if (currentUser && selectedUserId) fetchProspects(currentUser, selectedUserId);
+  };
+
   const handleUserSelect = async (userId: number) => {
     setSelectedUserId(userId);
     if (currentUser) {
@@ -129,6 +136,7 @@ const Prospects = () => {
           showAddForm={showAddForm}
           onAddFormClose={() => setShowAddForm(false)}
           onProspectAdded={() => currentUser && selectedUserId && fetchProspects(currentUser, selectedUserId)}
+          onSentToSalesforce={handleSentToSalesforce}
           userRole={userRole}
           currentUser={currentUser}
           onUserSelect={handleUserSelect}

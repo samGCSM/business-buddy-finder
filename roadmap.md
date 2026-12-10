@@ -1,5 +1,7 @@
 # Current tasks
 
+- [x] Status label shows "Sent to SF" right after a send, without a page refresh.
+
 - [x] Salesforce ID per team member (admin-editable in Users), sent to Zapier as `salesperson_salesforce_id` for Lead Owner; Pratt Stubbs set.
 
 - [x] Send separate street, city, state, and ZIP fields to Zapier for Salesforce, preserving the full address.

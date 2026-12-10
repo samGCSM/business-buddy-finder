@@ -17,6 +17,7 @@ import {
 interface ProspectsTableProps {
   prospects: Prospect[];
   onUpdate: () => void;
+  onSentToSalesforce?: (sentIds: string[]) => void;
   onSelectionChange?: (selectedIds: Set<string>) => void;
 }
 
@@ -25,7 +26,7 @@ type SortConfig = {
   direction: 'asc' | 'desc';
 } | null;
 
-const ProspectsTable = ({ prospects, onUpdate, onSelectionChange }: ProspectsTableProps) => {
+const ProspectsTable = ({ prospects, onUpdate, onSentToSalesforce, onSelectionChange }: ProspectsTableProps) => {
   const [editingProspect, setEditingProspect] = useState<Prospect | null>(null);
   const [sortConfig, setSortConfig] = useState<SortConfig>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -125,7 +126,8 @@ const ProspectsTable = ({ prospects, onUpdate, onSelectionChange }: ProspectsTab
     const res = await sendProspectsToSalesforce([prospect.id]);
     if (res.sent > 0) {
       toast({ title: "Sent to Salesforce", description: `${prospect.business_name} was sent as a Lead.` });
-      onUpdate();
+      if (onSentToSalesforce) onSentToSalesforce(res.sentIds);
+      else onUpdate();
     } else if (res.skipped > 0) {
       toast({ title: "Already sent", description: `${prospect.business_name} was already sent to Salesforce.` });
       onUpdate();

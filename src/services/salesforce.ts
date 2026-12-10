@@ -11,11 +11,13 @@ export interface SalesforceSendResult {
   skipped: number;
   failed: number;
   error: string | null;
+  /** Ids the server confirmed as sent and marked "Sent to SF". */
+  sentIds: string[];
 }
 
 /** Sends prospects to Salesforce (through Zapier); the server marks each sent one "Sent to SF". */
 export const sendProspectsToSalesforce = async (prospectIds: string[]): Promise<SalesforceSendResult> => {
-  const total: SalesforceSendResult = { sent: 0, skipped: 0, failed: 0, error: null };
+  const total: SalesforceSendResult = { sent: 0, skipped: 0, failed: 0, error: null, sentIds: [] };
   for (let i = 0; i < prospectIds.length; i += BATCH) {
     const batch = prospectIds.slice(i, i + BATCH);
     if (total.error) {
@@ -39,8 +41,16 @@ export const sendProspectsToSalesforce = async (prospectIds: string[]): Promise<
     total.skipped += data?.skipped ?? 0;
     total.failed += data?.failed ?? 0;
     total.error = data?.error ?? null;
+    if (Array.isArray(data?.sentIds)) total.sentIds.push(...data.sentIds);
   }
   return total;
+};
+
+/** Shows the sent prospects as "Sent to SF" straight away; every other prospect is left untouched. */
+export const markSentToSalesforce = <T extends { id: string; status?: string | null }>(prospects: T[], sentIds: string[]): T[] => {
+  if (sentIds.length === 0) return prospects;
+  const sent = new Set(sentIds);
+  return prospects.map((p) => (sent.has(p.id) ? { ...p, status: SENT_TO_SF_STATUS } : p));
 };
 
 export const describeSalesforceSend = (r: SalesforceSendResult) => {

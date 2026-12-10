@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Popover,
   PopoverContent,
@@ -42,6 +42,12 @@ interface StatusBadgeProps {
 const StatusBadge = ({ status, onStatusChange }: StatusBadgeProps) => {
   const [currentStatus, setCurrentStatus] = useState(status);
   const [customColor, setCustomColor] = useState(statusColors[status as keyof typeof statusColors] || '#26D08A');
+
+  // Follow the saved status when it changes outside this picker (a send to Salesforce, an edit, a reload).
+  useEffect(() => {
+    setCurrentStatus(status);
+    setCustomColor(statusColors[status as keyof typeof statusColors] || '#26D08A');
+  }, [status]);
 
   const handleColorChange = (color: string) => {
     setCustomColor(color);

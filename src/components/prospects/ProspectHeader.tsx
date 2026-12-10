@@ -26,6 +26,7 @@ import {
 interface ProspectHeaderProps {
   onAddClick: () => void;
   onBulkUploadSuccess: () => void;
+  onSentToSalesforce?: (sentIds: string[]) => void;
   prospects: Prospect[];
   selectedProspects: Prospect[];
   showAddButton?: boolean;
@@ -44,6 +45,7 @@ interface ProspectHeaderProps {
 const ProspectHeader = ({ 
   onAddClick, 
   onBulkUploadSuccess, 
+  onSentToSalesforce,
   prospects,
   selectedProspects,
   showAddButton = true,
@@ -127,7 +129,8 @@ const ProspectHeader = ({
         description: describeSalesforceSend(res),
         variant: res.failed > 0 && res.sent === 0 ? "destructive" : "default",
       });
-      if (res.sent > 0 || res.skipped > 0) onBulkUploadSuccess();
+      if (res.sent > 0 && onSentToSalesforce) onSentToSalesforce(res.sentIds);
+      else if (res.sent > 0 || res.skipped > 0) onBulkUploadSuccess();
     } finally {
       setIsSendingToSalesforce(false);
     }
