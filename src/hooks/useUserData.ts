@@ -1,75 +1,61 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { User } from "@/types/user";
 import { toast } from "@/hooks/use-toast";
+import { getUsers } from "@/services/userService";
 
-export const useUserData = (setUsers: (users: User[]) => void) => {
-  const [isLoading, setIsLoading] = useState(true);
+export const useUserData = (setUsers: (users: User[]) => void, userId: number | null) => {
+  const { data, error, isLoading, refetch } = useQuery({
+    queryKey: ['users-with-stats', userId],
+    queryFn: ({ signal }) => getUsers(signal),
+    enabled: userId !== null,
+    retry: false,
+  });
 
-  const fetchLatestUserData = async () => {
-    try {
-      const { data: userData, error: userError } = await supabase
-        .from('users')
-        .select('*');
-      
-      if (userError) throw userError;
+  useEffect(() => {
+    if (data) setUsers(data);
+  }, [data, setUsers]);
 
-      const { data: statsData, error: statsError } = await supabase
-        .from('user_stats')
-        .select('*');
-
-      if (statsError) throw statsError;
-
-      const { data: savedSearchesData, error: savedSearchesError } = await supabase
-        .from('saved_searches')
-        .select('user_id, id');
-
-      if (savedSearchesError) throw savedSearchesError;
-
-      const savedSearchesCounts = savedSearchesData.reduce((acc: { [key: string]: number }, curr) => {
-        acc[curr.user_id] = (acc[curr.user_id] || 0) + 1;
-        return acc;
-      }, {});
-
-      const enrichedUsers = userData.map(user => ({
-        ...user,
-        stats: statsData.find(stat => stat.id === user.id),
-        savedSearches: savedSearchesCounts[user.id] || 0
-      }));
-
-      console.log('Enriched user data:', enrichedUsers);
-      setUsers(enrichedUsers);
-    } catch (error) {
+  useEffect(() => {
+    if (error) {
       console.error('Error fetching latest user data:', error);
       toast({
         title: "Error",
-        description: "Failed to fetch latest user data",
+        description: "Failed to load user totals. Existing totals have been kept.",
         variant: "destructive",
       });
-    } finally {
-      setIsLoading(false);
     }
-  };
+  }, [error]);
 
   useEffect(() => {
-    fetchLatestUserData();
-
+    if (userId === null) return;
     const subscription = supabase
-      .channel('users_channel')
+      .channel(`users-list-${userId}-${crypto.randomUUID()}`)
       .on('postgres_changes', 
         { 
-          event: '*', 
+          event: 'INSERT',
           schema: 'public', 
           table: 'users' 
         }, 
-        fetchLatestUserData
+        () => { void refetch(); }
+      )
+      .on('postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'users' },
+        () => { void refetch(); }
       )
       .subscribe();
 
     return () => {
-      subscription.unsubscribe();
+      void supabase.removeChannel(subscription);
     };
-  }, [setUsers]);
+  }, [refetch, userId]);
 
-  return { isLoading };
+  const refreshUsers = async () => {
+    // Cancel any older in-flight response before refreshing after a mutation.
+    const result = await refetch({ cancelRefetch: true, throwOnError: true });
+    if (result.data) setUsers(result.data);
+  };
+
+  return { isLoading, error, refreshUsers };
 };

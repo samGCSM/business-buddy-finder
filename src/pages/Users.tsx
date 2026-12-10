@@ -1,47 +1,21 @@
 
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
-import { getUsers, getCurrentUser } from "@/services/userService";
 import type { User } from "@/types/user";
 import PasswordChangeForm from "@/components/auth/PasswordChangeForm";
 import { UserTable } from "@/components/users/UserTable";
 import { AddUserForm } from "@/components/users/AddUserForm";
 import Header from "@/components/layout/Header";
 import { useUserState } from "@/hooks/useUserState";
+import { useUserData } from "@/hooks/useUserData";
 
 const Users = () => {
   const navigate = useNavigate();
   const [users, setUsers] = useState<User[]>([]);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const { userRole, userId } = useUserState();
-
-  useEffect(() => {
-    const loadUsers = async () => {
-      try {
-        const loadedUsers = await getUsers();
-        setUsers(loadedUsers);
-        
-        // Get current user info
-        const user = await getCurrentUser();
-        setCurrentUser(user);
-      } catch (error) {
-        console.error('Error loading users:', error);
-        toast({
-          title: "Error",
-          description: "Failed to load users",
-          variant: "destructive",
-        });
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    loadUsers();
-  }, []);
+  const { isLoading, error, refreshUsers } = useUserData(setUsers, userId);
 
   useEffect(() => {
     // Redirect regular users away from this page
@@ -77,6 +51,13 @@ const Users = () => {
     return <div className="flex justify-center items-center min-h-screen">Loading...</div>;
   }
 
+  if (error && users.length === 0) {
+    return <div className="flex flex-col justify-center items-center min-h-screen gap-3">
+      <p>Unable to load users and prospect totals.</p>
+      <button onClick={() => { void refreshUsers().catch(() => {}); }} className="underline">Try again</button>
+    </div>;
+  }
+
   const isAdmin = userRole === 'admin';
 
   return (
@@ -89,7 +70,7 @@ const Users = () => {
           </h2>
           
           {/* Only show the Add User form for admins */}
-          {isAdmin && <AddUserForm users={users} setUsers={setUsers} />}
+          {isAdmin && <AddUserForm users={users} setUsers={setUsers} onUsersChanged={refreshUsers} />}
           
           <UserTable 
             users={users} 
@@ -97,6 +78,7 @@ const Users = () => {
             setSelectedUserId={setSelectedUserId}
             userRole={userRole}
             userId={userId}
+            onUsersChanged={refreshUsers}
           />
 
           {selectedUserId && isAdmin && (

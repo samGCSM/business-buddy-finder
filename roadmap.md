@@ -1,5 +1,7 @@
 # Current tasks
 
+- [x] Keep Users prospect totals accurate through loading, adding, editing, and deletion/reassignment; regression tests and controlled browser checks passed. Real signed-in verification is unavailable here.
+
 - [x] Status label shows "Sent to SF" right after a send, without a page refresh.
 
 - [x] Salesforce ID per team member (admin-editable in Users), sent to Zapier as `salesperson_salesforce_id` for Lead Owner; Pratt Stubbs set.

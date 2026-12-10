@@ -2,16 +2,16 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
-import { getUsers } from "@/services/userService";
 import { adminUsers } from "@/services/adminUsers";
 import type { User } from "@/types/user";
 
 interface AddUserFormProps {
   users: User[];
   setUsers: (users: User[]) => void;
+  onUsersChanged: () => Promise<void>;
 }
 
-export const AddUserForm = ({ users, setUsers }: AddUserFormProps) => {
+export const AddUserForm = ({ onUsersChanged }: AddUserFormProps) => {
   const [newUserEmail, setNewUserEmail] = useState("");
   const [newUserPassword, setNewUserPassword] = useState("");
   const [newUserFullName, setNewUserFullName] = useState("");
@@ -33,7 +33,7 @@ export const AddUserForm = ({ users, setUsers }: AddUserFormProps) => {
         password: newUserPassword,
         full_name: newUserFullName,
       });
-      setUsers(await getUsers());
+      await onUsersChanged();
       setNewUserEmail("");
       setNewUserPassword("");
       setNewUserFullName("");

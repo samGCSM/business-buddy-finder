@@ -1,15 +1,12 @@
 import { toast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
 import { User } from "@/types/user";
 import { adminUsers } from "@/services/adminUsers";
-import { getUsers } from "@/services/userService";
 
-export const useUserActions = (users: User[], setUsers: (users: User[]) => void) => {
+export const useUserActions = (refreshUsers: () => Promise<void>) => {
   const handleDeleteUser = async (id: number) => {
     try {
       await adminUsers({ action: "delete", user_id: id, reassign_to_id: null });
-      const updatedUsers = users.filter((user) => user.id !== id);
-      setUsers(updatedUsers);
+      await refreshUsers();
       toast({
         title: "Success",
         description: "User deleted successfully",
@@ -30,8 +27,7 @@ export const useUserActions = (users: User[], setUsers: (users: User[]) => void)
       await adminUsers({ action: "delete", user_id: userId, reassign_to_id: reassignToId });
 
       // Refresh user list
-      const refreshed = await getUsers();
-      setUsers(refreshed);
+      await refreshUsers();
 
       toast({
         title: "Success",
@@ -49,7 +45,7 @@ export const useUserActions = (users: User[], setUsers: (users: User[]) => void)
 
   const handleUpdateUser = async (id: number, updates: Partial<User>) => {
     try {
-      const { type, supervisor_id, full_name, salesforce_user_id } = updates as any;
+      const { type, supervisor_id, full_name, salesforce_user_id } = updates;
       await adminUsers({
         action: "update",
         user_id: id,
@@ -58,7 +54,7 @@ export const useUserActions = (users: User[], setUsers: (users: User[]) => void)
         ...(full_name !== undefined ? { full_name } : {}),
         ...(salesforce_user_id !== undefined ? { salesforce_user_id } : {}),
       });
-      setUsers(users.map((u) => (u.id === id ? { ...u, ...updates } : u)));
+      await refreshUsers();
 
       toast({
         title: "Success",

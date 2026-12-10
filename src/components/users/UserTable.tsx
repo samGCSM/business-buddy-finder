@@ -3,7 +3,6 @@ import type { User } from "@/types/user";
 import { UserTableHeader } from "./UserTableHeader";
 import { UserTableRow } from "./UserTableRow";
 import { formatDate, getNumericValue } from "./UserTableUtils";
-import { useUserData } from "@/hooks/useUserData";
 import { useUserActions } from "./UserActions";
 import { useState, useMemo } from "react";
 import {
@@ -22,16 +21,16 @@ interface UserTableProps {
   setSelectedUserId: (id: string | null) => void;
   userRole?: string | null;
   userId?: number | null;
+  onUsersChanged: () => Promise<void>;
 }
 
 type SortField = 'email' | 'full_name' | 'type' | 'lastLogin' | 'totalSearches' | 'savedSearches' | 'totalProspects';
 type SortDirection = 'asc' | 'desc';
 type LoginFilter = 'all' | 'recent' | 'inactive' | 'never';
 
-export const UserTable = ({ users, setUsers, setSelectedUserId, userRole = 'admin', userId }: UserTableProps) => {
+export const UserTable = ({ users, setSelectedUserId, userRole = 'admin', userId, onUsersChanged }: UserTableProps) => {
   const dragRef = useHorizontalDragScroll();
-  const { isLoading } = useUserData(setUsers);
-  const { handleDeleteUser, handleReassignAndDelete, handleUpdateUser } = useUserActions(users, setUsers);
+  const { handleDeleteUser, handleReassignAndDelete, handleUpdateUser } = useUserActions(onUsersChanged);
   const [sortField, setSortField] = useState<SortField>('email');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const [loginFilter, setLoginFilter] = useState<LoginFilter>('all');
@@ -106,10 +105,6 @@ export const UserTable = ({ users, setUsers, setSelectedUserId, userRole = 'admi
       }
     });
   }, [users, sortField, sortDirection, loginFilter, isSupervisor, userId]);
-
-  if (isLoading) {
-    return <div className="flex justify-center items-center">Loading...</div>;
-  }
 
   return (
     <div className="bg-white rounded-lg shadow overflow-hidden">
