@@ -16,6 +16,28 @@ export function splitName(name?: string | null): { first: string; last: string }
   return { first: parts.slice(0, -1).join(' '), last: parts[parts.length - 1] }
 }
 
+const US_STATE_CODES = new Set(
+  'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR GU VI AS MP'.split(' '),
+)
+
+/** Parse comma-separated US addresses without guessing missing locality details. */
+export function splitAddress(address?: string | null) {
+  const full = clean(address)
+  const fallback = { street: full, city: '', state: '', zip: '' }
+  if (!full) return fallback
+  const parts = full.split(',').map((part) => part.trim())
+  if (/^(USA|US|U\.S\.A\.?|United States(?: of America)?)$/i.test(parts[parts.length - 1])) parts.pop()
+  if (parts.length < 2 || parts.some((part) => !part)) return fallback
+  const region = parts[parts.length - 1].match(/^([A-Za-z]{2})(?:\s+(\d{5}(?:-\d{4})?))?$/)
+  if (!region || !US_STATE_CODES.has(region[1].toUpperCase())) return fallback
+  return {
+    street: parts.slice(0, -2).join(', '),
+    city: parts[parts.length - 2],
+    state: region[1].toUpperCase(),
+    zip: region[2] ?? '',
+  }
+}
+
 export interface ProspectRow {
   id: string
   business_name: string
@@ -41,6 +63,7 @@ export interface Person {
 
 export function buildLeadPayload(p: ProspectRow, sentBy: Person, salesperson: Person, sentAt: string) {
   const { first, last } = splitName(p.owner_name)
+  const addressParts = splitAddress(p.business_address)
   return {
     prospect_id: p.id,
     company: clean(p.business_name),
@@ -55,6 +78,7 @@ export function buildLeadPayload(p: ProspectRow, sentBy: Person, salesperson: Pe
     mobile_phone: clean(p.owner_phone),
     website: clean(p.website),
     address: clean(p.business_address),
+    ...addressParts,
     area: clean(p.territory),
     priority: clean(p.priority),
     previous_status: clean(p.status),

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { SENT_STATUS, alreadySent, buildLeadPayload, splitName } from './payload'
+import { SENT_STATUS, alreadySent, buildLeadPayload, splitName, splitAddress } from './payload'
 
 const prospect = {
   id: 'p1', business_name: 'Apex Roofing Group', owner_name: 'John Paul Gurtler',
@@ -37,5 +37,42 @@ describe('Salesforce lead hand-off', () => {
     expect(lead.first_name).toBe('')
     expect(lead.email).toBe('info@apex.com')
     expect(splitName('Cher')).toEqual({ first: '', last: 'Cher' })
+  })
+
+  test('sends separate Salesforce address fields and keeps the full address', () => {
+    const business_address = '33 Panther Lane STE 4, Ponte Vedra Beach, FL 32081, USA'
+    const lead = buildLeadPayload({ ...prospect, business_address }, {}, {}, '2026-12-10T00:00:00Z')
+    expect(lead.address).toBe(business_address)
+    expect(lead.street).toBe('33 Panther Lane STE 4')
+    expect(lead.city).toBe('Ponte Vedra Beach')
+    expect(lead.state).toBe('FL')
+    expect(lead.zip).toBe('32081')
+  })
+
+  test('keeps suite commas in the street and preserves leading zeros and ZIP+4', () => {
+    expect(splitAddress('123 Main St, Suite 4, Boston, ma 02108-1234, United States')).toEqual({
+      street: '123 Main St, Suite 4', city: 'Boston', state: 'MA', zip: '02108-1234',
+    })
+  })
+
+  test('handles addresses without a country or ZIP without inventing values', () => {
+    expect(splitAddress('300 W Adams St, Jacksonville, FL 32202')).toEqual({
+      street: '300 W Adams St', city: 'Jacksonville', state: 'FL', zip: '32202',
+    })
+    expect(splitAddress('300 W Adams St, Jacksonville, FL')).toEqual({
+      street: '300 W Adams St', city: 'Jacksonville', state: 'FL', zip: '',
+    })
+    expect(splitAddress('Jacksonville, FL 32202, US')).toEqual({
+      street: '', city: 'Jacksonville', state: 'FL', zip: '32202',
+    })
+  })
+
+  test('keeps incomplete or unrecognised addresses intact rather than guessing', () => {
+    for (const street of ['14429 SW 2nd Pl', '123 Main St Boston MA 02108', '123 Main St, , FL 32202', '123 Main St, Toronto, ON M5V 2T6, Canada']) {
+      expect(splitAddress(street)).toEqual({ street, city: '', state: '', zip: '' })
+    }
+    for (const address of [null, undefined, '', 'N/A', ' n/a ']) {
+      expect(splitAddress(address)).toEqual({ street: '', city: '', state: '', zip: '' })
+    }
   })
 })
